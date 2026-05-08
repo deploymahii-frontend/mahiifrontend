@@ -94,7 +94,7 @@ const Footer = () => {
                 <FaInstagram size={18} />
               </a>
               <a
-                href="https://www.linkedin.com/in/mahii-ltd/"
+                href="https://www.linkedin.com/company/mahii-pvt-ltd/?viewAsMember=true"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="w-12 h-12 rounded-full bg-white shadow-md border border-[#FFE6CC] flex items-center justify-center text-[#6B7280] hover:bg-gradient-to-r hover:from-[#FF8A00] hover:to-[#FF6A00] hover:text-white hover:scale-110 transition-all duration-300"

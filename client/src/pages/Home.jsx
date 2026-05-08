@@ -224,7 +224,7 @@ const Home = () => {
             transition={{ duration: 0.6 }}
             className="text-4xl md:text-6xl font-extrabold leading-tight text-[#1E1E1E]"
           >
-            Discover <br className="hidden md:block" />
+            Discover & Enjoy<br className="hidden md:block" />
             <span className="bg-gradient-to-r from-[#FF8A00] to-[#FF6A00] bg-clip-text text-transparent">
               Delicious Food Near You
             </span>

@@ -317,7 +317,7 @@ const ContactUs = () => {
                   <a href="https://www.instagram.com/mahii.yourfriend?igsh=ajJoMHd4ZndkNHJy" target="_blank" rel="noopener noreferrer" className="w-10 h-10 bg-gray-100 rounded-full flex items-center justify-center text-gray-600 hover:bg-[#FF6B35] hover:text-white transition">
                     <FaInstagram size={18} />
                   </a>
-                  <a href="https://www.linkedin.com/in/mahii-ltd/" target="_blank" rel="noopener noreferrer" className="w-10 h-10 bg-gray-100 rounded-full flex items-center justify-center text-gray-600 hover:bg-[#FF6B35] hover:text-white transition">
+                  <a href="https://www.linkedin.com/company/mahii-pvt-ltd/?viewAsMember=true" target="_blank" rel="noopener noreferrer" className="w-10 h-10 bg-gray-100 rounded-full flex items-center justify-center text-gray-600 hover:bg-[#FF6B35] hover:text-white transition">
                     <FaLinkedin size={18} />
                   </a>
                   <a href="https://youtube.com/@mahii.yourfriend?si=naX8SsXZMyXVkkwv" target="_blank" rel="noopener noreferrer" className="w-10 h-10 bg-gray-100 rounded-full flex items-center justify-center text-gray-600 hover:bg-[#FF6B35] hover:text-white transition">

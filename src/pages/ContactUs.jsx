@@ -323,7 +323,7 @@ const ContactUs = () => {
                   <a href="https://www.twitter.com/mahii" target="_blank" rel="noopener noreferrer" className="w-10 h-10 bg-gray-100 rounded-full flex items-center justify-center text-gray-600 hover:bg-[#FF6B35] hover:text-white transition">
                     <FaTwitter size={18} />
                   </a>
-                  <a href="https://www.linkedin.com/company/mahii" target="_blank" rel="noopener noreferrer" className="w-10 h-10 bg-gray-100 rounded-full flex items-center justify-center text-gray-600 hover:bg-[#FF6B35] hover:text-white transition">
+                  <a href="https://www.linkedin.com/company/mahii-pvt-ltd/?viewAsMember=true" target="_blank" rel="noopener noreferrer" className="w-10 h-10 bg-gray-100 rounded-full flex items-center justify-center text-gray-600 hover:bg-[#FF6B35] hover:text-white transition">
                     <FaLinkedin size={18} />
                   </a>
                   <a href="https://www.youtube.com/mahii" target="_blank" rel="noopener noreferrer" className="w-10 h-10 bg-gray-100 rounded-full flex items-center justify-center text-gray-600 hover:bg-[#FF6B35] hover:text-white transition">

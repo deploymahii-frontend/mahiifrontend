@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
-  Search,
   Filter,
   X,
   Star,
@@ -18,7 +17,10 @@ import {
   IceCream,
   Store,
   Map,
-  Award
+  Award,
+  TrendingUp,
+  Flame,
+  Locate
 } from 'lucide-react';
 import { shopAPI } from '../services/api';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -37,18 +39,10 @@ const Explore = () => {
   });
   const [location, setLocation] = useState(null);
   const [locationPermission, setLocationPermission] = useState(false);
-
-  const [searchQuery, setSearchQuery] = useState(searchParams.get('search') || '');
-  const [searchResults, setSearchResults] = useState([]);
-  const [showSuggestions, setShowSuggestions] = useState(false);
-  const [searching, setSearching] = useState(false);
-  const [recentSearches, setRecentSearches] = useState([]);
-  const [trendingSearches] = useState([
-    "Mess near me", "Best cafe", "Budget meals", "Pure veg"
-  ]);
-
-  const searchDebounceRef = useRef(null);
-  const searchInputRef = useRef(null);
+  const [selectedLocation, setSelectedLocation] = useState(() => {
+    return localStorage.getItem('selectedLocation') || 'Kolhapur';
+  });
+  const [showLocationDropdown, setShowLocationDropdown] = useState(false);
 
   // Simplified filters - only essential ones
   const [filters, setFilters] = useState({
@@ -63,121 +57,28 @@ const Explore = () => {
 
   const observerRef = useRef();
 
-  useEffect(() => {
-    const saved = localStorage.getItem("exploreRecentSearches");
-    if (saved) setRecentSearches(JSON.parse(saved));
-  }, []);
-
-  useEffect(() => {
-    const savedLocation = localStorage.getItem('userLocation');
-    if (savedLocation) {
-      try {
-        const parsed = JSON.parse(savedLocation);
-        if (parsed?.lat && parsed?.lng) {
-          setLocation(parsed);
-        } else {
-          getLocation();
-        }
-      } catch (error) {
-        getLocation();
-      }
-    } else {
-      getLocation();
-    }
-
-    const handleLocationChange = (event) => {
-      if (event?.detail) {
-        setLocation(event.detail);
-      }
-    };
-
-    window.addEventListener('locationChanged', handleLocationChange);
-    return () => window.removeEventListener('locationChanged', handleLocationChange);
-  }, [getLocation]);
-
-  const saveRecentSearch = (query) => {
-    if (!query.trim()) return;
-    const updated = [query, ...recentSearches.filter(s => s !== query)].slice(0, 5);
-    setRecentSearches(updated);
-    localStorage.setItem("exploreRecentSearches", JSON.stringify(updated));
-  };
-
-  const debouncedSearch = useCallback((query) => {
-    if (searching) return;
-    setSearching(true);
-    setTimeout(async () => {
-      if (query.length > 1) {
-        try {
-          const response = await shopAPI.searchShops({ q: query });
-          setSearchResults(response.data.shops || []);
-        } catch (error) {
-          setSearchResults([]);
-        }
-      } else {
-        setSearchResults([]);
-      }
-      setSearching(false);
-    }, 500);
-  }, [searching]);
-
-  const handleSearchChange = (e) => {
-    const value = e.target.value;
-    setSearchQuery(value);
-    setShowSuggestions(true);
-    if (value.length > 1) debouncedSearch(value);
-    else setSearchResults([]);
-  };
-
-  const handleSearch = () => {
-    if (searchQuery.trim()) {
-      saveRecentSearch(searchQuery.trim());
-      setShowSuggestions(false);
-      fetchShops();
-    }
-  };
-
-  const handleKeyPress = (e) => e.key === "Enter" && handleSearch();
-
-  const handleSuggestionClick = (suggestion) => {
-    setSearchQuery(suggestion);
-    saveRecentSearch(suggestion);
-    setShowSuggestions(false);
-    fetchShops();
-  };
-
-  const clearSearch = () => {
-    setSearchQuery("");
-    setSearchResults([]);
-    setShowSuggestions(false);
-    searchInputRef.current?.focus();
-  };
-
-  useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (searchInputRef.current && !searchInputRef.current.contains(event.target)) {
-        setShowSuggestions(false);
-      }
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
-
-  const categoryConfig = {
-    mess: { icon: <Utensils size={18} />, name: 'Mess' },
-    hotel: { icon: <Store size={18} />, name: 'Hotel' },
-    cafe: { icon: <Coffee size={18} />, name: 'Cafe' },
-    dessert: { icon: <IceCream size={18} />, name: 'Dessert' },
-    stall: { icon: <Map size={18} />, name: 'Stall' },
-  };
+  // Expanded categories (from image reference)
+  const allCategories = [
+    { id: 'all', name: 'All', icon: <Flame size={16} /> },
+    { id: 'mess', name: 'Mess', icon: <Utensils size={16} /> },
+    { id: 'hotel', name: 'Hotel', icon: <Store size={16} /> },
+    { id: 'cafe', name: 'Cafe', icon: <Coffee size={16} /> },
+    { id: 'dessert', name: 'Dessert', icon: <IceCream size={16} /> },
+    { id: 'stall', name: 'Stall', icon: <Map size={16} /> },
+    { id: 'healthy', name: 'Healthy', icon: <Heart size={16} /> },
+    { id: 'fastfood', name: 'Fast Food', icon: <TrendingUp size={16} /> },
+  ];
 
   const fetchShops = useCallback(async (reset = true) => {
-    if (reset) { setLoading(true); setShops([]); }
+    if (reset) { 
+      setLoading(true); 
+      setShops([]); 
+    }
     try {
       const params = {
         page: reset ? 1 : pagination.page + 1,
         limit: 20,
         ...filters,
-        search: searchQuery,
         ...(location && { lat: location.lat, lng: location.lng }),
       };
       Object.keys(params).forEach(key => {
@@ -198,7 +99,7 @@ const Explore = () => {
       setLoading(false);
       setLoadingMore(false);
     }
-  }, [filters, location, pagination.page, searchQuery]);
+  }, [filters, location, pagination.page]);
 
   const loadMoreShops = useCallback(() => {
     if (pagination.page < pagination.pages && !loadingMore && !loading) {
@@ -207,21 +108,71 @@ const Explore = () => {
     }
   }, [pagination.page, pagination.pages, loadingMore, loading, fetchShops]);
 
+  const getLocation = useCallback(() => {
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          const userLocation = { lat: position.coords.latitude, lng: position.coords.longitude };
+          setLocation(userLocation);
+          localStorage.setItem('userLocation', JSON.stringify(userLocation));
+          setLocationPermission(true);
+        },
+        () => {
+          setLocationPermission(false);
+          const savedLocation = localStorage.getItem('userLocation');
+          if (savedLocation) {
+            try {
+              const parsed = JSON.parse(savedLocation);
+              if (parsed?.lat && parsed?.lng) {
+                setLocation(parsed);
+              }
+            } catch (error) {
+              console.error('Error parsing saved location:', error);
+            }
+          }
+        }
+      );
+    } else {
+      setLocationPermission(false);
+      const savedLocation = localStorage.getItem('userLocation');
+      if (savedLocation) {
+        try {
+          const parsed = JSON.parse(savedLocation);
+          if (parsed?.lat && parsed?.lng) {
+            setLocation(parsed);
+          }
+        } catch (error) {
+          console.error('Error parsing saved location:', error);
+        }
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    const savedLocation = localStorage.getItem('userLocation');
+    if (savedLocation) {
+      try {
+        const parsed = JSON.parse(savedLocation);
+        if (parsed?.lat && parsed?.lng) {
+          setLocation(parsed);
+          setLocationPermission(true);
+        } else {
+          getLocation();
+        }
+      } catch (error) {
+        getLocation();
+      }
+    } else {
+      getLocation();
+    }
+  }, [getLocation]);
+
   useEffect(() => {
     localStorage.setItem('exploreViewMode', viewMode);
   }, [viewMode]);
 
-  const lastShopRef = useCallback(node => {
-    if (loading || loadingMore) return;
-    if (observerRef.current) observerRef.current.disconnect();
-    observerRef.current = new IntersectionObserver(entries => {
-      if (entries[0].isIntersecting && pagination.page < pagination.pages) loadMoreShops();
-    });
-    if (node) observerRef.current.observe(node);
-  }, [loading, loadingMore, pagination, loadMoreShops]);
-
   useEffect(() => {
-    getLocation();
+    fetchShops();
   }, []);
 
   useEffect(() => {
@@ -230,7 +181,6 @@ const Explore = () => {
     if (filters.pureVeg) params.set('pureVeg', 'true');
     if (filters.minRating) params.set('minRating', filters.minRating);
     if (filters.sortBy !== 'rating') params.set('sortBy', filters.sortBy);
-    if (searchQuery) params.set('search', searchQuery);
     setSearchParams(params, { replace: true });
 
     let count = 0;
@@ -239,23 +189,81 @@ const Explore = () => {
     if (filters.minRating) count++;
     setActiveFilterCount(count);
 
-    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
-    searchDebounceRef.current = setTimeout(() => fetchShops(), 500);
-    return () => clearTimeout(searchDebounceRef.current);
-  }, [filters, searchQuery, setSearchParams, fetchShops]);
+    fetchShops();
+  }, [filters, fetchShops, setSearchParams]);
 
-  const getLocation = useCallback(() => {
+  useEffect(() => {
+    if (location) {
+      fetchShops();
+    }
+  }, [location, fetchShops]);
+
+  const handleLocationSelect = (locationName) => {
+    setSelectedLocation(locationName);
+    localStorage.setItem('selectedLocation', locationName);
+    setShowLocationDropdown(false);
+    
+    // If "Current Location" is selected, try to get real location
+    if (locationName === 'Current Location') {
+      getLocation();
+    } else {
+      // For other locations, you could set predefined coordinates
+      // For now, we'll just update the display
+      setLocation(null); // Clear GPS location when selecting named location
+    }
+  };
+
+  const getCurrentLocation = () => {
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
         (position) => {
-          setLocation({ lat: position.coords.latitude, lng: position.coords.longitude });
+          const userLocation = { lat: position.coords.latitude, lng: position.coords.longitude };
+          setLocation(userLocation);
+          localStorage.setItem('userLocation', JSON.stringify(userLocation));
           setLocationPermission(true);
-          fetchShops();
+          setSelectedLocation('Current Location');
+          localStorage.setItem('selectedLocation', 'Current Location');
+          toast.success('Location updated successfully!');
         },
-        () => { setLocationPermission(false); fetchShops(); }
+        (error) => {
+          console.error('Error getting location:', error);
+          toast.error('Unable to get your location. Please check permissions.');
+          setLocationPermission(false);
+        }
       );
+    } else {
+      toast.error('Geolocation is not supported by this browser.');
     }
-  }, [fetchShops]);
+  };
+
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (!event.target.closest('.location-dropdown')) {
+        setShowLocationDropdown(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  const categoryConfig = {
+    mess: { icon: <Utensils size={18} />, name: 'Mess' },
+    hotel: { icon: <Store size={18} />, name: 'Hotel' },
+    cafe: { icon: <Coffee size={18} />, name: 'Cafe' },
+    dessert: { icon: <IceCream size={18} />, name: 'Dessert' },
+    stall: { icon: <Map size={18} />, name: 'Stall' },
+  };
+
+  const lastShopRef = useCallback(node => {
+    if (loading || loadingMore) return;
+    if (observerRef.current) observerRef.current.disconnect();
+    observerRef.current = new IntersectionObserver(entries => {
+      if (entries[0].isIntersecting && pagination.page < pagination.pages) {
+        loadMoreShops();
+      }
+    });
+    if (node) observerRef.current.observe(node);
+  }, [loading, loadingMore, pagination, loadMoreShops]);
 
   const applyFilters = () => {
     setFilters(tempFilters);
@@ -279,6 +287,8 @@ const Explore = () => {
   const sortOptions = [
     { value: 'rating', label: 'Top Rated', icon: Star },
     { value: 'distance', label: 'Nearest', icon: Navigation },
+    { value: 'popularity', label: 'Most Popular', icon: Flame },
+    { value: 'newest', label: 'Newly Added', icon: TrendingUp },
   ];
 
   const formatDistance = (distance) => {
@@ -297,8 +307,8 @@ const Explore = () => {
     const closeTime = closeHour + closeMinute / 60;
     const isOpen = currentTime >= openTime && currentTime <= closeTime;
     return {
-      text: isOpen ? 'Open' : 'Closed',
-      color: isOpen ? 'bg-green-100 text-green-600' : 'bg-red-100 text-red-600',
+      text: isOpen ? 'Open Now' : 'Closed',
+      color: isOpen ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-600',
     };
   };
 
@@ -325,54 +335,86 @@ const Explore = () => {
         className="group"
       >
         <Link to={`/shop/${shop.category}/${shop._id}`}>
-          <div className="bg-white rounded-xl overflow-hidden shadow-sm hover:shadow-md transition-all border border-gray-100">
-            <div className="relative h-36 overflow-hidden bg-gray-100">
+          <div className="bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-lg transition-all duration-300 border border-gray-100">
+            {/* Image Section */}
+            <div className="relative h-44 overflow-hidden bg-gradient-to-br from-gray-100 to-gray-200">
               <img
                 src={shop.coverImage || `https://placehold.co/400x300/f3f4f6/9ca3af?text=${encodeURIComponent(shop.name)}`}
                 alt={shop.name}
                 className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
                 onError={(e) => e.target.src = `https://placehold.co/400x300/f3f4f6/9ca3af?text=${encodeURIComponent(shop.name)}`}
               />
-
-              <div className="absolute top-2 left-2 flex gap-1">
-                {shop.pureVeg && <span className="bg-green-500 text-white text-[10px] px-1.5 py-0.5 rounded-full">Pure Veg</span>}
-                {shop.rating >= 4.5 && <span className="bg-amber-500 text-white text-[10px] px-1.5 py-0.5 rounded-full">Top</span>}
+              
+              {/* Badges */}
+              <div className="absolute top-3 left-3 flex gap-1">
+                {shop.pureVeg && (
+                  <span className="bg-green-500 text-white text-[10px] px-2 py-0.5 rounded-full font-medium shadow-md">
+                    Pure Veg
+                  </span>
+                )}
+                {shop.rating >= 4.5 && (
+                  <span className="bg-amber-500 text-white text-[10px] px-2 py-0.5 rounded-full font-medium shadow-md flex items-center gap-0.5">
+                    <Award size={10} /> Top Rated
+                  </span>
+                )}
               </div>
 
-              <button onClick={(e) => { e.preventDefault(); setIsWishlisted(!isWishlisted); toast.success(isWishlisted ? 'Removed' : 'Saved'); }} className="absolute top-2 right-2 bg-white/80 p-1.5 rounded-full opacity-0 group-hover:opacity-100 transition">
-                <Heart size={14} className={isWishlisted ? 'text-red-500 fill-red-500' : 'text-gray-500'} />
+              {/* Wishlist Button */}
+              <button 
+                onClick={(e) => { e.preventDefault(); setIsWishlisted(!isWishlisted); toast.success(isWishlisted ? 'Removed' : 'Saved'); }} 
+                className="absolute top-3 right-3 bg-white/90 backdrop-blur-sm p-1.5 rounded-full opacity-0 group-hover:opacity-100 transition-all duration-300 hover:scale-110 shadow-md"
+              >
+                <Heart size={14} className={isWishlisted ? 'text-red-500 fill-red-500' : 'text-gray-600'} />
               </button>
-
-              <div className="absolute bottom-2 left-2">
-                <span className="bg-white/90 backdrop-blur-sm px-2 py-0.5 rounded-full text-[10px] font-medium capitalize shadow-sm flex items-center gap-1">
+              
+              {/* Category Badge */}
+              <div className="absolute bottom-3 left-3">
+                <span className="bg-white/95 backdrop-blur-sm px-2.5 py-1 rounded-full text-[10px] font-semibold capitalize shadow-md flex items-center gap-1.5">
                   {categoryConfig[shop.category]?.icon}
                   {shop.category}
                 </span>
               </div>
-
-              <div className={`absolute bottom-2 right-2 ${openStatus.color} px-1.5 py-0.5 rounded-full text-[10px] font-medium shadow-sm`}>
+              
+              {/* Open Status */}
+              <div className={`absolute bottom-3 right-3 ${openStatus.color} px-2 py-0.5 rounded-full text-[10px] font-medium shadow-md`}>
                 {openStatus.text}
               </div>
             </div>
-
-            <div className="p-3">
-              <div className="flex justify-between items-start gap-1 mb-1">
-                <h3 className="font-semibold text-sm text-gray-900 line-clamp-1 flex-1">{shop.name}</h3>
-                <div className="flex items-center gap-0.5 bg-amber-50 px-1.5 py-0.5 rounded-md">
+            
+            {/* Content Section */}
+            <div className="p-4">
+              <div className="flex justify-between items-start gap-2 mb-1">
+                <h3 className="font-semibold text-base text-gray-900 line-clamp-1 flex-1">
+                  {shop.name}
+                </h3>
+                <div className="flex items-center gap-0.5 bg-amber-50 px-1.5 py-0.5 rounded-lg">
                   <Star size={10} className="text-amber-500 fill-amber-500" />
                   <span className="font-medium text-xs">{shop.rating?.toFixed(1) || 'New'}</span>
                 </div>
               </div>
-
-              <div className="flex items-center gap-1 text-xs text-gray-500 mb-1">
+              
+              <div className="flex items-center gap-1 text-xs text-gray-500 mb-2">
                 <MapPin size={10} className="shrink-0" />
                 <span className="truncate">{shop.location?.area}, {shop.location?.city}</span>
-                {shop.distance && <span className="text-gray-400">• {formatDistance(shop.distance)}</span>}
+                {shop.distance && (
+                  <span className="text-gray-400 whitespace-nowrap">
+                    • {formatDistance(shop.distance)}
+                  </span>
+                )}
               </div>
-
-              <div className="flex items-center gap-1 text-xs bg-gray-50 px-1.5 py-0.5 rounded-full w-fit">
-                <DollarSign size={10} className="text-gray-500" />
-                <span>₹{shop.costForTwo || 300}</span>
+              
+              <div className="flex items-center gap-2">
+                <div className="flex items-center gap-0.5 text-xs bg-gray-100 px-2 py-1 rounded-full">
+                  <DollarSign size={10} className="text-gray-500" />
+                  <span className="font-medium">₹{shop.costForTwo || 300}</span>
+                  <span className="text-gray-400">for two</span>
+                </div>
+                {shop.homeDelivery && (
+                  <div className="flex items-center gap-0.5 text-[10px] text-green-600 bg-green-50 px-1.5 py-0.5 rounded-full">
+                    <span className="w-1.5 h-1.5 bg-green-500 rounded-full"></span>
+                    Free Delivery
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -383,97 +425,161 @@ const Explore = () => {
 
   return (
     <div className="min-h-screen bg-gray-50 overflow-x-hidden">
-
-      {/* Header */}
-      <div className="bg-white border-b border-gray-100 pt-4 pb-4 sticky top-0 z-30">
+      
+      {/* Location Selector Section */}
+      <div className="bg-white border-b border-gray-100 py-4 sticky top-0 z-30 shadow-sm">
         <div className="max-w-7xl mx-auto px-4">
-          <h1 className="text-xl font-bold text-gray-900">
-            Find your <span className="text-[#FF6B35]">perfect meal</span>
-          </h1>
-
-          {/* Search Bar */}
-          <div className="mt-3 relative" ref={searchInputRef}>
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={16} />
-              <input
-                type="text"
-                placeholder="Search mess, hotel, cafe..."
-                value={searchQuery}
-                onChange={handleSearchChange}
-                onKeyPress={handleKeyPress}
-                onFocus={() => setShowSuggestions(true)}
-                className="w-full py-2 pl-9 pr-8 rounded-xl border border-gray-200 focus:outline-none focus:border-[#FF6B35] focus:ring-1 focus:ring-[#FF6B35] bg-white text-sm"
-                autoComplete="off"
-              />
-              {searchQuery && (
-                <button onClick={clearSearch} className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400">
-                  <X size={14} />
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="relative location-dropdown">
+                <button
+                  onClick={() => setShowLocationDropdown(!showLocationDropdown)}
+                  className="flex items-center gap-2 bg-gray-100 hover:bg-gray-200 px-4 py-2 rounded-lg transition"
+                >
+                  <Locate size={16} className="text-[#FF6B35]" />
+                  <span className="text-sm font-medium">{selectedLocation}</span>
+                  <ChevronDown size={14} className={`transition-transform ${showLocationDropdown ? 'rotate-180' : ''}`} />
                 </button>
+                
+                {/* Location Dropdown */}
+                <AnimatePresence>
+                  {showLocationDropdown && (
+                    <motion.div
+                      initial={{ opacity: 0, y: -10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -10 }}
+                      className="absolute top-full left-0 mt-2 bg-white rounded-lg shadow-lg border border-gray-200 z-50 min-w-48"
+                    >
+                      <div className="py-2">
+                        <button
+                          onClick={() => handleLocationSelect('Kolhapur')}
+                          className="w-full px-4 py-2 text-left hover:bg-gray-50 text-sm"
+                        >
+                          Kolhapur
+                        </button>
+                        <button
+                          onClick={() => handleLocationSelect('Pune')}
+                          className="w-full px-4 py-2 text-left hover:bg-gray-50 text-sm"
+                        >
+                          Pune
+                        </button>
+                        <button
+                          onClick={() => handleLocationSelect('Mumbai')}
+                          className="w-full px-4 py-2 text-left hover:bg-gray-50 text-sm"
+                        >
+                          Mumbai
+                        </button>
+                        <div className="border-t border-gray-100 my-1"></div>
+                        <button
+                          onClick={getCurrentLocation}
+                          className="w-full px-4 py-2 text-left hover:bg-gray-50 text-sm flex items-center gap-2"
+                        >
+                          <Navigation size={14} />
+                          Use Current Location
+                        </button>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+              
+              {locationPermission && location && (
+                <div className="flex items-center gap-1 text-xs text-green-600 bg-green-50 px-2 py-1 rounded-full">
+                  <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+                  <span>Location Active</span>
+                </div>
               )}
+            </div>
+            
+            <div className="text-xs text-gray-500">
+              {shops.length} shops available
             </div>
           </div>
         </div>
       </div>
 
-      {/* Filter Bar - Simplified for mobile */}
-      <div className="sticky top-[76px] z-30 bg-white border-b border-gray-100 py-2">
+      {/* Categories Section - Horizontal Scroll like image */}
+      <div className="bg-white border-b border-gray-100 py-4 sticky top-[73px] z-20 shadow-sm">
         <div className="max-w-7xl mx-auto px-4">
-          <div className="flex items-center justify-between gap-2">
-            {/* Categories - Scrollable horizontally */}
-            <div className="flex items-center gap-1 overflow-x-auto pb-1 no-scrollbar flex-1">
-              {categories.map((cat) => (
-                <button
-                  key={cat.id}
-                  onClick={() => setFilters({ ...filters, category: cat.id })}
-                  className={`px-3 py-1.5 rounded-full text-xs whitespace-nowrap transition shrink-0 ${
-                    filters.category === cat.id
-                      ? 'bg-[#FF6B35] text-white'
-                      : 'bg-gray-100 text-gray-600'
-                  }`}
-                >
-                  {cat.name}
-                </button>
-              ))}
+          <div className="flex items-center justify-between mb-3">
+            <div>
+              <h2 className="text-sm font-semibold text-gray-800">Top Categories</h2>
+              <p className="text-xs text-gray-500">This is the top picked foods for you</p>
             </div>
+          </div>
+          
+          {/* Horizontal Scroll Categories */}
+          <div className="flex items-center gap-2 overflow-x-auto pb-2 no-scrollbar">
+            {allCategories.map((cat) => (
+              <button
+                key={cat.id}
+                onClick={() => setFilters({ ...filters, category: cat.id })}
+                className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-sm whitespace-nowrap transition shrink-0 ${
+                  filters.category === cat.id
+                    ? 'bg-[#FF6B35] text-white shadow-md'
+                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                }`}
+              >
+                {cat.icon}
+                {cat.name}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
 
-            {/* Right side controls - fixed width */}
-            <div className="flex items-center gap-1 shrink-0">
+      {/* Sort & Filter Bar */}
+      <div className="bg-white border-b border-gray-100 py-3 sticky top-[145px] z-10 shadow-sm">
+        <div className="max-w-7xl mx-auto px-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-gray-500">Sort by:</span>
               <select
                 value={filters.sortBy}
                 onChange={(e) => setFilters({ ...filters, sortBy: e.target.value })}
-                className="text-xs bg-gray-100 px-2 py-1.5 rounded-lg appearance-none cursor-pointer"
+                className="text-xs bg-gray-100 px-3 py-1.5 rounded-lg appearance-none cursor-pointer"
               >
-                <option value="rating">Top Rated</option>
-                <option value="distance">Nearest</option>
+                {sortOptions.map(opt => (
+                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                ))}
               </select>
-
+            </div>
+            
+            <div className="flex items-center gap-2">
+              {locationPermission && location && (
+                <div className="flex items-center gap-1 text-xs text-gray-500 bg-gray-100 px-2 py-1.5 rounded-lg">
+                  <Navigation size={12} />
+                  <span>Nearby</span>
+                </div>
+              )}
+              
               <button
                 onClick={() => setShowFilters(true)}
-                className="relative bg-gray-100 px-2.5 py-1.5 rounded-lg flex items-center gap-1 text-xs"
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-gray-100 hover:bg-gray-200 rounded-lg text-xs transition relative"
               >
                 <Filter size={12} />
-                Filter
+                Filters
                 {activeFilterCount > 0 && (
                   <span className="absolute -top-1 -right-1 w-4 h-4 bg-[#FF6B35] text-white text-[9px] rounded-full flex items-center justify-center">
                     {activeFilterCount}
                   </span>
                 )}
               </button>
-
+              
               <div className="flex bg-gray-100 rounded-lg p-0.5">
-                <button onClick={() => setViewMode('grid')} className={`p-1 rounded-md ${viewMode === 'grid' ? 'bg-white shadow-sm' : ''}`}>
+                <button onClick={() => setViewMode('grid')} className={`p-1.5 rounded-md transition ${viewMode === 'grid' ? 'bg-white shadow-sm' : ''}`}>
                   <Grid size={14} />
                 </button>
-                <button onClick={() => setViewMode('list')} className={`p-1 rounded-md ${viewMode === 'list' ? 'bg-white shadow-sm' : ''}`}>
+                <button onClick={() => setViewMode('list')} className={`p-1.5 rounded-md transition ${viewMode === 'list' ? 'bg-white shadow-sm' : ''}`}>
                   <List size={14} />
                 </button>
               </div>
             </div>
           </div>
-
-          {/* Active Filters */}
+          
+          {/* Active Filter Chips */}
           {activeFilterCount > 0 && (
-            <div className="flex flex-wrap gap-1.5 mt-2 pt-2 border-t border-gray-100">
+            <div className="flex flex-wrap gap-1.5 mt-3 pt-2 border-t border-gray-100">
               {filters.category !== 'all' && (
                 <span className="bg-gray-100 text-gray-700 px-2 py-0.5 rounded-full text-[10px] flex items-center gap-1">
                   {categoryConfig[filters.category]?.icon} {categoryConfig[filters.category]?.name}
@@ -486,56 +592,63 @@ const Explore = () => {
               {filters.minRating && (
                 <span className="bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full text-[10px]">⭐ {filters.minRating}+ <button onClick={() => setFilters({ ...filters, minRating: '' })}><X size={10} /></button></span>
               )}
-              <button onClick={clearFilters} className="text-gray-400 text-[10px]">Clear</button>
+              <button onClick={clearFilters} className="text-gray-400 text-[10px] hover:text-gray-600">Clear</button>
             </div>
           )}
         </div>
       </div>
 
       {/* Results */}
-      <div className="max-w-7xl mx-auto px-4 py-4">
+      <div className="max-w-7xl mx-auto px-4 py-6">
         {!loading && shops.length > 0 && (
-          <p className="text-xs text-gray-500 mb-3">{pagination.total} places found</p>
+          <p className="text-xs text-gray-500 mb-4">{pagination.total} places found</p>
         )}
 
         {loading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3">
-            {[...Array(6)].map((_, i) => (
-              <div key={i} className="bg-white rounded-xl h-56 animate-pulse">
-                <div className="h-32 bg-gray-100 rounded-t-xl"></div>
-                <div className="p-3 space-y-2"><div className="h-3 bg-gray-100 rounded w-3/4"></div><div className="h-2 bg-gray-100 rounded w-1/2"></div></div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
+            {[...Array(8)].map((_, i) => (
+              <div key={i} className="bg-white rounded-2xl h-64 animate-pulse">
+                <div className="h-36 bg-gray-100 rounded-t-2xl"></div>
+                <div className="p-4 space-y-2">
+                  <div className="h-4 bg-gray-100 rounded w-3/4"></div>
+                  <div className="h-3 bg-gray-100 rounded w-1/2"></div>
+                  <div className="h-3 bg-gray-100 rounded w-2/3"></div>
+                </div>
               </div>
             ))}
           </div>
         ) : shops.length === 0 ? (
-          <div className="text-center py-12">
-            <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-3">
-              <Search size={28} className="text-gray-400" />
+          <div className="text-center py-16 bg-white rounded-2xl">
+            <div className="w-20 h-20 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
+              <Search size={32} className="text-gray-400" />
             </div>
-            <h3 className="text-base font-semibold mb-1">No shops found</h3>
+            <h3 className="text-lg font-semibold mb-2">No shops found</h3>
             <p className="text-gray-500 text-sm">Try adjusting your filters</p>
-            <button onClick={clearFilters} className="mt-3 text-[#FF6B35] text-sm">Clear filters</button>
+            <button onClick={clearFilters} className="mt-4 text-[#FF6B35] text-sm font-medium">Clear filters</button>
           </div>
         ) : viewMode === 'grid' ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
             {shops.map((shop, index) => <ShopCard key={shop._id} shop={shop} index={index} />)}
           </div>
         ) : (
           <div className="space-y-3">
             {shops.map((shop) => (
-              <div key={shop._id} className="bg-white rounded-xl shadow-sm border border-gray-100 p-3">
-                <Link to={`/shop/${shop.category}/${shop._id}`} className="flex gap-3">
-                  <img src={shop.coverImage || "https://placehold.co/80x80/f3f4f6/9ca3af"} alt={shop.name} className="w-16 h-16 rounded-lg object-cover" />
+              <div key={shop._id} className="bg-white rounded-xl shadow-sm border border-gray-100 p-4">
+                <Link to={`/shop/${shop.category}/${shop._id}`} className="flex gap-4">
+                  <img src={shop.coverImage || "https://placehold.co/100x100/f3f4f6/9ca3af"} alt={shop.name} className="w-20 h-20 rounded-lg object-cover" />
                   <div className="flex-1">
                     <div className="flex justify-between items-start">
-                      <h3 className="font-semibold text-sm">{shop.name}</h3>
+                      <h3 className="font-semibold text-base">{shop.name}</h3>
                       <div className="flex items-center gap-0.5 bg-amber-50 px-1.5 py-0.5 rounded-md">
                         <Star size={10} className="text-amber-500 fill-amber-500" />
                         <span className="text-xs">{shop.rating?.toFixed(1) || 'New'}</span>
                       </div>
                     </div>
                     <p className="text-xs text-gray-500 mt-1">{shop.location?.area}, {shop.location?.city}</p>
-                    <p className="text-xs font-medium mt-1">₹{shop.costForTwo || 300}</p>
+                    <div className="flex items-center gap-3 mt-2">
+                      <span className="text-sm font-medium text-gray-700">₹{shop.costForTwo || 300}</span>
+                      <span className="text-xs text-gray-400">for two</span>
+                    </div>
                   </div>
                 </Link>
               </div>
@@ -543,13 +656,20 @@ const Explore = () => {
           </div>
         )}
 
-        {loadingMore && <div className="flex justify-center py-6"><div className="w-5 h-5 border-2 border-[#FF6B35] border-t-transparent rounded-full animate-spin"></div></div>}
+        {loadingMore && (
+          <div className="flex justify-center py-8">
+            <div className="w-6 h-6 border-2 border-[#FF6B35] border-t-transparent rounded-full animate-spin"></div>
+          </div>
+        )}
+        
         {!loading && !loadingMore && shops.length > 0 && pagination.page >= pagination.pages && (
-          <div className="text-center py-6 text-gray-400 text-xs">You've seen all {pagination.total} places</div>
+          <div className="text-center py-8 text-gray-400 text-sm">
+            You've explored all {pagination.total} places
+          </div>
         )}
       </div>
 
-      {/* Filter Modal - Bottom Sheet for Mobile */}
+      {/* Filter Modal */}
       <AnimatePresence>
         {showFilters && (
           <motion.div
@@ -564,21 +684,31 @@ const Explore = () => {
               animate={{ y: 0 }}
               exit={{ y: '100%' }}
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              className="w-full bg-white rounded-t-2xl max-h-[70vh] overflow-y-auto"
+              className="w-full bg-white rounded-t-2xl max-h-[80vh] overflow-y-auto"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="sticky top-0 bg-white border-b p-4 flex justify-between items-center">
-                <h2 className="text-lg font-semibold">Filters</h2>
-                <button onClick={() => setShowFilters(false)} className="p-1 hover:bg-gray-100 rounded-full"><X size={20} /></button>
+                <h2 className="text-lg font-semibold">Filter Shops</h2>
+                <button onClick={() => setShowFilters(false)} className="p-1 hover:bg-gray-100 rounded-full">
+                  <X size={20} />
+                </button>
               </div>
 
-              <div className="p-4 space-y-5 pb-6">
+              <div className="p-5 space-y-6 pb-24">
                 {/* Category */}
                 <div>
-                  <h3 className="font-medium text-sm mb-2">Category</h3>
+                  <h3 className="font-medium text-sm mb-3">Category</h3>
                   <div className="grid grid-cols-2 gap-2">
                     {categories.map(cat => (
-                      <button key={cat.id} onClick={() => setTempFilters({ ...tempFilters, category: cat.id })} className={`px-3 py-2 rounded-lg text-sm transition ${tempFilters.category === cat.id ? 'bg-[#FF6B35] text-white' : 'bg-gray-100 text-gray-700'}`}>
+                      <button
+                        key={cat.id}
+                        onClick={() => setTempFilters({ ...tempFilters, category: cat.id })}
+                        className={`px-3 py-2 rounded-lg text-sm transition ${
+                          tempFilters.category === cat.id
+                            ? 'bg-[#FF6B35] text-white'
+                            : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                        }`}
+                      >
                         {cat.name}
                       </button>
                     ))}
@@ -587,19 +717,32 @@ const Explore = () => {
 
                 {/* Pure Veg */}
                 <div>
-                  <h3 className="font-medium text-sm mb-2">Dietary</h3>
-                  <label className="flex items-center gap-2 cursor-pointer p-2 bg-gray-50 rounded-lg text-sm">
-                    <input type="checkbox" checked={tempFilters.pureVeg} onChange={(e) => setTempFilters({ ...tempFilters, pureVeg: e.target.checked })} className="w-4 h-4 rounded border-gray-300 text-[#FF6B35]" />
-                    <span>Pure Vegetarian Only</span>
+                  <h3 className="font-medium text-sm mb-3">Dietary Preference</h3>
+                  <label className="flex items-center gap-2 cursor-pointer p-3 bg-gray-50 rounded-lg">
+                    <input
+                      type="checkbox"
+                      checked={tempFilters.pureVeg}
+                      onChange={(e) => setTempFilters({ ...tempFilters, pureVeg: e.target.checked })}
+                      className="w-4 h-4 rounded border-gray-300 text-[#FF6B35]"
+                    />
+                    <span className="text-sm">Pure Vegetarian Only</span>
                   </label>
                 </div>
 
                 {/* Rating */}
                 <div>
-                  <h3 className="font-medium text-sm mb-2">Minimum Rating</h3>
+                  <h3 className="font-medium text-sm mb-3">Minimum Rating</h3>
                   <div className="flex gap-2">
                     {['', '3.5', '4.0', '4.5'].map(rating => (
-                      <button key={rating} onClick={() => setTempFilters({ ...tempFilters, minRating: rating })} className={`flex-1 py-2 rounded-lg text-sm transition ${tempFilters.minRating === rating ? 'bg-[#FF6B35] text-white' : 'bg-gray-100 text-gray-700'}`}>
+                      <button
+                        key={rating}
+                        onClick={() => setTempFilters({ ...tempFilters, minRating: rating })}
+                        className={`flex-1 py-2 rounded-lg text-sm transition ${
+                          tempFilters.minRating === rating
+                            ? 'bg-[#FF6B35] text-white'
+                            : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                        }`}
+                      >
                         {rating ? `${rating}+ ★` : 'Any'}
                       </button>
                     ))}
@@ -607,9 +750,13 @@ const Explore = () => {
                 </div>
               </div>
 
-              <div className="sticky bottom-0 bg-white border-t p-4 flex gap-3">
-                <button onClick={clearFilters} className="flex-1 py-2.5 border border-gray-300 rounded-xl text-sm font-medium">Clear All</button>
-                <button onClick={applyFilters} className="flex-1 bg-[#FF6B35] text-white py-2.5 rounded-xl text-sm font-medium">Apply</button>
+              <div className="fixed bottom-0 left-0 right-0 bg-white border-t p-4 flex gap-3 max-w-md mx-auto w-full">
+                <button onClick={clearFilters} className="flex-1 py-2.5 border border-gray-300 rounded-xl text-sm font-medium hover:bg-gray-50">
+                  Clear All
+                </button>
+                <button onClick={applyFilters} className="flex-1 bg-[#FF6B35] text-white py-2.5 rounded-xl text-sm font-medium hover:bg-[#e55a2b]">
+                  Apply Filters
+                </button>
               </div>
             </motion.div>
           </motion.div>
