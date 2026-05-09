@@ -20,7 +20,8 @@ import {
   Award,
   TrendingUp,
   Flame,
-  Locate
+  Locate,
+  Search
 } from 'lucide-react';
 import { shopAPI } from '../services/api';
 import { motion, AnimatePresence } from 'framer-motion';

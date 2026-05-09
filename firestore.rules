@@ -1,0 +1,37 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Allow anyone to read shop documents
+    match /shops/{shopId} {
+      allow read: if true;
+      allow write: if request.auth != null && (request.auth.token.role == 'shopowner' || request.auth.token.role == 'admin');
+    }
+
+    // Allow authenticated users to read/write their own user documents
+    match /users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // Allow authenticated users to read/write orders
+    match /orders/{orderId} {
+      allow read, write: if request.auth != null;
+    }
+
+    // Allow shop owners to read/write their shop's orders
+    match /shopOrders/{shopId} {
+      allow read: if request.auth != null && request.auth.token.shopId == shopId;
+      allow write: if request.auth != null;
+    }
+
+    // Allow authenticated users to access attendance
+    match /attendance/{subscriptionId} {
+      allow read, write: if request.auth != null;
+    }
+
+    // Allow users to read their own notifications
+    match /notifications/{userId} {
+      allow read: if request.auth != null && request.auth.uid == userId;
+      allow write: if request.auth != null;
+    }
+  }
+}
