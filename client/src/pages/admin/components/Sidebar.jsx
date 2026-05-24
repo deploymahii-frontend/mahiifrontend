@@ -30,6 +30,8 @@ const Sidebar = ({ activeTab, setActiveTab }) => {
     { id: 'settings', label: 'Settings', icon: <Settings size={20} />, path: '/admin/settings' },
   ];
 
+  const currentActive = activeTab || menuItems.find((item) => location.pathname.startsWith(item.path))?.id || 'overview';
+
   return (
     <aside className="fixed left-0 top-0 h-full w-64 bg-white dark:bg-gray-900 shadow-xl z-50 flex flex-col">
       {/* Logo */}
@@ -48,27 +50,30 @@ const Sidebar = ({ activeTab, setActiveTab }) => {
       {/* Navigation */}
       <nav className="flex-1 px-4 py-6 space-y-1">
         {menuItems.map((item) => (
-          <button
+          <Link
             key={item.id}
-            onClick={() => setActiveTab(item.id)}
+            to={item.path}
             className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${
-              activeTab === item.id
+              currentActive === item.id
                 ? 'bg-gradient-to-r from-[#FF6B35] to-[#FF8C42] text-white shadow-md'
                 : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
             }`}
           >
             {item.icon}
             <span className="font-medium">{item.label}</span>
-          </button>
+          </Link>
         ))}
       </nav>
 
       {/* Footer Actions */}
       <div className="p-4 border-t border-gray-200 dark:border-gray-800 space-y-2">
-        <button className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition">
+        <Link
+          to="/help"
+          className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition"
+        >
           <HelpCircle size={20} />
           <span className="font-medium">Help & Support</span>
-        </button>
+        </Link>
         <button
           onClick={logout}
           className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 transition"

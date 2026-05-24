@@ -1,7 +1,7 @@
 import React from 'react';
 import { Eye } from 'lucide-react';
 
-const topProducts = [
+const fallbackProducts = [
   { id: 1, name: 'Butter Chicken Meal', category: 'Non-Veg', sales: 1245, revenue: '₹31,125', growth: '+15%' },
   { id: 2, name: 'Veg Thali', category: 'Veg', sales: 980, revenue: '₹24,500', growth: '+8%' },
   { id: 3, name: 'Masala Dosa', category: 'Breakfast', sales: 756, revenue: '₹18,900', growth: '+22%' },
@@ -9,7 +9,8 @@ const topProducts = [
   { id: 5, name: 'Chicken Biryani', category: 'Non-Veg', sales: 432, revenue: '₹10,800', growth: '-2%' },
 ];
 
-const TopSellingTable = () => {
+const TopSellingTable = ({ products = [] }) => {
+  const displayProducts = Array.isArray(products) && products.length ? products : fallbackProducts;
   return (
     <div className="bg-white dark:bg-gray-800 rounded-2xl p-6 shadow-sm">
       <div className="flex justify-between items-center mb-4">
@@ -29,14 +30,14 @@ const TopSellingTable = () => {
             </tr>
           </thead>
           <tbody>
-            {topProducts.map((product) => (
-              <tr key={product.id} className="border-b border-gray-100 dark:border-gray-800">
+            {displayProducts.map((product) => (
+              <tr key={product.id || product.name} className="border-b border-gray-100 dark:border-gray-800">
                 <td className="py-3 text-sm font-medium text-gray-900 dark:text-white">{product.name}</td>
-                <td className="py-3 text-sm text-gray-600 dark:text-gray-400">{product.category}</td>
+                <td className="py-3 text-sm text-gray-600 dark:text-gray-400">{product.category || 'N/A'}</td>
                 <td className="py-3 text-sm text-gray-600 dark:text-gray-400">{product.sales}</td>
-                <td className="py-3 text-sm font-semibold text-gray-900 dark:text-white">{product.revenue}</td>
-                <td className={`py-3 text-sm ${product.growth.includes('+') ? 'text-green-500' : 'text-red-500'}`}>
-                  {product.growth}
+                <td className="py-3 text-sm font-semibold text-gray-900 dark:text-white">{typeof product.revenue === 'number' ? `₹${product.revenue.toLocaleString()}` : product.revenue}</td>
+                <td className={`py-3 text-sm ${String(product.growth).includes('+') ? 'text-green-500' : 'text-red-500'}`}>
+                  {product.growth || '-'}
                 </td>
                 <td className="py-3">
                   <button className="p-1 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition">

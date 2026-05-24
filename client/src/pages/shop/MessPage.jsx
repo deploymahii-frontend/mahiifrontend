@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { shopAPI, productAPI, subscriptionAPI } from '../../services/api';
+import { shopAPI, productAPI, subscriptionAPI, attendanceAPI } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
-import { FaStar, FaMapMarkerAlt, FaClock, FaPhone, FaRupeeSign, FaCalendarAlt } from 'react-icons/fa';
+import { FaStar, FaMapMarkerAlt, FaClock, FaPhone, FaRupeeSign, FaCalendarAlt, FaQrcode } from 'react-icons/fa';
 import { motion } from 'framer-motion';
 import toast from 'react-hot-toast';
 import { loadRazorpayScript } from '../../utils/razorpay';
@@ -14,12 +14,24 @@ const MessPage = () => {
   const [plans, setPlans] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedPlan, setSelectedPlan] = useState(null);
+  const [activeSubscription, setActiveSubscription] = useState(null);
+  const [todayAttendance, setTodayAttendance] = useState({ breakfast: null, lunch: null, dinner: null });
+  const [attendanceLoading, setAttendanceLoading] = useState(false);
   const { user } = useAuth();
   const navigate = useNavigate();
 
   useEffect(() => {
     fetchShopData();
   }, [id]);
+
+  useEffect(() => {
+    if (user?.role === 'customer') {
+      fetchActiveSubscription();
+    } else {
+      setActiveSubscription(null);
+      setTodayAttendance({ breakfast: null, lunch: null, dinner: null });
+    }
+  }, [user, id]);
 
   const fetchShopData = async () => {
     setLoading(true);
@@ -37,6 +49,46 @@ const MessPage = () => {
       toast.error('Failed to load shop data');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchActiveSubscription = async () => {
+    try {
+      const response = await subscriptionAPI.getMySubscriptions();
+      const active = response.data.subscriptions?.find((sub) => sub.isActive && sub.shopId?._id === id);
+      setActiveSubscription(active || null);
+      if (active) {
+        fetchTodayAttendance(active._id);
+      }
+    } catch (error) {
+      console.error('Error fetching subscription status:', error);
+    }
+  };
+
+  const fetchTodayAttendance = async (subscriptionId) => {
+    setAttendanceLoading(true);
+    try {
+      const response = await attendanceAPI.getMyAttendance(subscriptionId);
+      const attendanceData = response.data.attendance || [];
+      const today = new Date().toISOString().split('T')[0];
+      const todayStatus = {
+        breakfast: null,
+        lunch: null,
+        dinner: null,
+      };
+
+      attendanceData.forEach((record) => {
+        const recordDate = new Date(record.date).toISOString().split('T')[0];
+        if (recordDate === today) {
+          todayStatus[record.mealType] = record;
+        }
+      });
+
+      setTodayAttendance(todayStatus);
+    } catch (error) {
+      console.error('Error fetching attendance status:', error);
+    } finally {
+      setAttendanceLoading(false);
     }
   };
 
@@ -87,7 +139,7 @@ const MessPage = () => {
     }
   };
 
-  const weeklyMenu = [
+  const defaultWeeklyMenu = [
     { day: 'Monday', breakfast: 'Poha', lunch: 'Dal Roti', dinner: 'Sabzi Roti' },
     { day: 'Tuesday', breakfast: 'Upma', lunch: 'Chole Bhature', dinner: 'Paneer Rice' },
     { day: 'Wednesday', breakfast: 'Idli Sambhar', lunch: 'Rajma Chawal', dinner: 'Mix Veg Roti' },
@@ -96,6 +148,11 @@ const MessPage = () => {
     { day: 'Saturday', breakfast: 'Puri Sabzi', lunch: 'Thali', dinner: 'Special Dinner' },
     { day: 'Sunday', breakfast: 'Chilla', lunch: 'Festival Meal', dinner: 'Light Dinner' },
   ];
+
+  const weeklyMenu = shop?.weeklyMenu?.length ? shop.weeklyMenu : defaultWeeklyMenu;
+  const shopUrl = shop ? `${window.location.origin}/shop/${shop.category || 'mess'}/${shop._id}` : '';
+  const qrValue = shop?.qrCodeData?.trim() || shopUrl;
+  const qrImage = qrValue ? `https://api.qrserver.com/v1/create-qr-code/?size=260x260&data=${encodeURIComponent(qrValue)}` : '';
 
   if (loading) {
     return (
@@ -110,137 +167,204 @@ const MessPage = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
-      {/* Banner */}
-      <div className="relative h-64 md:h-96">
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-950">
+      <div className="relative overflow-hidden">
         <img
-          src={shop.coverImage || 'https://via.placeholder.com/1200x400'}
+          src={shop.coverImage || 'https://via.placeholder.com/1200x500'}
           alt={shop.name}
-          className="w-full h-full object-cover"
+          className="h-80 w-full object-cover brightness-[0.55]"
         />
-        <div className="absolute inset-0 bg-black bg-opacity-50"></div>
-        <div className="absolute bottom-0 left-0 right-0 p-6 text-white">
-          <div className="container-custom">
-            <h1 className="text-3xl md:text-4xl font-bold mb-2">{shop.name}</h1>
-            <div className="flex flex-wrap gap-4 text-sm">
-              <div className="flex items-center">
-                <FaStar className="text-yellow-400 mr-1" />
-                <span>{shop.rating || 'New'} ({shop.reviewCount || 0} reviews)</span>
+        <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/10 to-black/30" />
+        <div className="absolute inset-0 flex items-end">
+          <div className="container-custom mx-auto mb-8 rounded-[2rem] border border-white/10 bg-white/10 p-6 backdrop-blur-xl text-white shadow-2xl sm:p-8">
+            <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+              <div className="max-w-2xl">
+                <p className="text-sm uppercase tracking-[0.3em] text-orange-300">{shop.category || 'Mess'} Experience</p>
+                <h1 className="mt-2 text-4xl font-bold sm:text-5xl">{shop.name}</h1>
+                <p className="mt-4 max-w-xl text-sm text-gray-100 sm:text-base">{shop.description || 'Fresh meals, friendly pricing and a cozy place for students to enjoy daily attendance, food and offers.'}</p>
+                <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                  <div className="rounded-3xl bg-white/10 p-4">
+                    <p className="text-xs uppercase tracking-[0.2em] text-gray-300">Rating</p>
+                    <p className="mt-2 text-xl font-semibold">{shop.rating || 'New'} ★</p>
+                  </div>
+                  <div className="rounded-3xl bg-white/10 p-4">
+                    <p className="text-xs uppercase tracking-[0.2em] text-gray-300">Reviews</p>
+                    <p className="mt-2 text-xl font-semibold">{shop.reviewCount || 0}</p>
+                  </div>
+                  <div className="rounded-3xl bg-white/10 p-4">
+                    <p className="text-xs uppercase tracking-[0.2em] text-gray-300">Location</p>
+                    <p className="mt-2 text-xl font-semibold">{shop.location?.area || 'Nearby'}</p>
+                  </div>
+                  <div className="rounded-3xl bg-white/10 p-4">
+                    <p className="text-xs uppercase tracking-[0.2em] text-gray-300">Open</p>
+                    <p className="mt-2 text-xl font-semibold">{shop.timings?.open || '--'} - {shop.timings?.close || '--'}</p>
+                  </div>
+                </div>
               </div>
-              <div className="flex items-center">
-                <FaMapMarkerAlt className="mr-1" />
-                <span>{shop.location?.area}, {shop.location?.city}</span>
+              <div className="grid gap-4 sm:max-w-sm">
+                <div className="rounded-3xl bg-black/70 p-5 shadow-xl">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <p className="text-xs uppercase tracking-[0.2em] text-gray-300">Shop Link</p>
+                      <p className="mt-2 text-sm text-gray-100 break-all">{shopUrl}</p>
+                    </div>
+                    <div className="rounded-3xl bg-orange-500 p-3 text-white">
+                      <FaQrcode size={22} />
+                    </div>
+                  </div>
+                </div>
+                <div className="rounded-3xl bg-black/70 p-5 shadow-xl">
+                  <p className="text-xs uppercase tracking-[0.2em] text-gray-300">Scan for menu</p>
+                  {qrImage && (
+                    <img src={qrImage} alt="Shop QR Code" className="mt-4 h-56 w-56 rounded-3xl border border-white/10 object-cover" />
+                  )}
+                </div>
               </div>
-              <div className="flex items-center">
-                <FaClock className="mr-1" />
-                <span>{shop.timings?.open} - {shop.timings?.close}</span>
-              </div>
-              {shop.pureVeg && (
-                <span className="bg-green-500 px-2 py-1 rounded text-xs">Pure Veg</span>
-              )}
             </div>
           </div>
         </div>
       </div>
 
-      <div className="container-custom py-8">
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {/* Main Content */}
-          <div className="lg:col-span-2">
-            {/* Subscription Plans */}
-            <div className="mb-8">
-              <h2 className="text-2xl font-bold mb-4">Subscription Plans</h2>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                {plans.map((plan, index) => (
-                  <motion.div
-                    key={index}
-                    whileHover={{ scale: 1.02 }}
-                    className={`card p-6 cursor-pointer ${
-                      selectedPlan === index ? 'ring-2 ring-primary-500' : ''
-                    }`}
-                    onClick={() => setSelectedPlan(index)}
-                  >
-                    <h3 className="text-xl font-bold mb-2">{plan.name}</h3>
-                    <div className="text-3xl font-bold text-primary-500 mb-2">
-                      ₹{plan.price}
+      <div className="container-custom py-10">
+        <div className="grid grid-cols-1 xl:grid-cols-[2.1fr_0.9fr] gap-8">
+          <div className="space-y-8">
+            <section className="rounded-3xl bg-white p-6 shadow-sm border border-gray-100">
+              <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                <div>
+                  <h2 className="text-2xl font-bold">Weekly Menu</h2>
+                  <p className="mt-2 text-sm text-gray-600">A friendly view of your shop’s menu for the week.</p>
+                </div>
+                <div className="inline-flex items-center gap-2 rounded-full bg-orange-50 px-4 py-2 text-sm text-orange-700">
+                  <FaCalendarAlt /> Updated daily
+                </div>
+              </div>
+              <div className="mt-6 overflow-hidden rounded-3xl border border-gray-100">
+                <div className="grid grid-cols-1 sm:grid-cols-4 bg-gray-50 text-sm uppercase tracking-[0.18em] text-gray-500">
+                  <div className="p-4">Day</div>
+                  <div className="p-4">Breakfast</div>
+                  <div className="p-4">Lunch</div>
+                  <div className="p-4">Dinner</div>
+                </div>
+                <div className="divide-y divide-gray-100">
+                  {weeklyMenu.map((item) => (
+                    <div key={item.day} className="grid grid-cols-1 sm:grid-cols-4 gap-4 p-4 sm:p-5 items-center">
+                      <div className="font-semibold text-gray-900">{item.day}</div>
+                      <div className="text-sm text-gray-700">{item.breakfast || '—'}</div>
+                      <div className="text-sm text-gray-700">{item.lunch || '—'}</div>
+                      <div className="text-sm text-gray-700">{item.dinner || '—'}</div>
                     </div>
-                    <p className="text-gray-600 dark:text-gray-400 text-sm mb-2">
-                      {plan.mealsPerDay} meals/day • {plan.totalMeals} total meals
-                    </p>
-                    <p className="text-green-500 text-sm">Save {plan.savings}</p>
-                    <button
-                      onClick={() => handleSubscribe(plan)}
-                      className="mt-4 w-full btn-primary text-sm py-2"
-                    >
-                      Subscribe Now
-                    </button>
-                  </motion.div>
-                ))}
+                  ))}
+                </div>
               </div>
-            </div>
+            </section>
 
-            {/* Weekly Menu */}
-            <div className="mb-8">
-              <h2 className="text-2xl font-bold mb-4">Weekly Menu</h2>
-              <div className="overflow-x-auto">
-                <table className="w-full">
-                  <thead className="bg-gray-100 dark:bg-gray-700">
-                    <tr>
-                      <th className="p-3 text-left">Day</th>
-                      <th className="p-3 text-left">Breakfast</th>
-                      <th className="p-3 text-left">Lunch</th>
-                      <th className="p-3 text-left">Dinner</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {weeklyMenu.map((item) => (
-                      <tr key={item.day} className="border-b dark:border-gray-700">
-                        <td className="p-3 font-semibold">{item.day}</td>
-                        <td className="p-3">{item.breakfast}</td>
-                        <td className="p-3">{item.lunch}</td>
-                        <td className="p-3">{item.dinner}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+            <section className="grid gap-6 lg:grid-cols-2">
+              <div className="rounded-3xl bg-white p-6 shadow-sm border border-gray-100">
+                <h3 className="text-xl font-semibold">Offers</h3>
+                <p className="mt-2 text-sm text-gray-500">Current promotions that make this mess student-friendly.</p>
+                <div className="mt-5 space-y-3">
+                  {(shop.offers && shop.offers.length > 0 ? shop.offers : [
+                    { title: 'Flat 45% off', description: 'Flat 45% off on total bill' },
+                    { title: 'Pre-book offer', description: 'Pre-book offer — limited slots' },
+                  ]).map((offer, idx) => (
+                    <div key={idx} className="rounded-3xl bg-gray-50 p-4">
+                      <h4 className="font-semibold text-gray-900">{offer.title}</h4>
+                      <p className="mt-1 text-sm text-gray-600">{offer.description}</p>
+                    </div>
+                  ))}
+                </div>
               </div>
-            </div>
+
+              <div className="rounded-3xl bg-white p-6 shadow-sm border border-gray-100">
+                <h3 className="text-xl font-semibold">Popular dishes</h3>
+                <div className="mt-5 flex flex-wrap gap-3">
+                  {(shop.popularDishes || ['Chicken Maggi', 'Paneer Butter Masala', 'Veg Thali']).map((dish, idx) => (
+                    <span key={idx} className="rounded-full border border-gray-200 bg-gray-50 px-4 py-2 text-sm text-gray-700">{dish}</span>
+                  ))}
+                </div>
+                <div className="mt-6 rounded-3xl bg-gray-50 p-4">
+                  <p className="text-sm font-semibold text-gray-900">Cuisines</p>
+                  <p className="mt-2 text-sm text-gray-600">{shop.cuisines?.join(', ') || 'North Indian, South Indian'}</p>
+                </div>
+              </div>
+            </section>
           </div>
 
-          {/* Sidebar */}
-          <div className="lg:col-span-1">
-            <div className="card p-6 sticky top-24">
-              <h3 className="text-xl font-bold mb-4">Mess Information</h3>
-              <div className="space-y-3 text-gray-600 dark:text-gray-400">
-                <div className="flex items-start gap-2">
-                  <FaMapMarkerAlt className="mt-1" />
-                  <span>{shop.location?.address}</span>
+          <aside className="space-y-6">
+            <div className="rounded-3xl bg-white p-6 shadow-sm border border-gray-100">
+              <h3 className="text-xl font-semibold">Mess Information</h3>
+              <div className="mt-4 space-y-4 text-sm text-gray-600">
+                <div className="flex items-center gap-2">
+                  <FaMapMarkerAlt className="text-orange-500" />
+                  <span>{shop.location?.address || `${shop.location?.area}, ${shop.location?.city}`}</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <FaPhone />
-                  <span>{shop.contactNumber}</span>
+                  <FaClock className="text-orange-500" />
+                  <span>{shop.timings?.open || '--'} - {shop.timings?.close || '--'}</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <FaRupeeSign />
-                  <span>Monthly: ₹2,500 - ₹3,500</span>
+                  <FaPhone className="text-orange-500" />
+                  <span>{shop.contactNumber || 'Not set'}</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <FaCalendarAlt />
-                  <span>Subscription starts from any date</span>
+                  <FaRupeeSign className="text-orange-500" />
+                  <span>Cost for two: ₹{shop.costForTwo || 0}</span>
                 </div>
-              </div>
-
-              <div className="mt-6 pt-6 border-t dark:border-gray-700">
-                <h4 className="font-semibold mb-2">Features</h4>
-                <ul className="space-y-1 text-sm text-gray-600 dark:text-gray-400">
-                  <li>✓ Home-style food</li>
-                  <li>✓ Clean & Hygienic</li>
-                  <li>✓ Flexible timing</li>
-                  <li>✓ Student friendly prices</li>
-                </ul>
               </div>
             </div>
-          </div>
+
+            <div className="rounded-3xl bg-white p-6 shadow-sm border border-gray-100">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-xl font-semibold">Attendance</h3>
+                  <p className="text-sm text-gray-500">Track your meal check-ins.</p>
+                </div>
+                <span className="rounded-full bg-green-100 px-3 py-1 text-xs font-semibold uppercase text-green-700">Smart</span>
+              </div>
+              <div className="mt-5 space-y-3">
+                {user?.role === 'customer' ? (
+                  activeSubscription ? (
+                    <div className="space-y-3">
+                      <p className="text-sm text-gray-500">Plan: <span className="font-semibold text-gray-900">{activeSubscription.planName}</span></p>
+                      <p className="text-sm text-gray-500">Meals left: <span className="font-semibold text-gray-900">{activeSubscription.mealsRemaining}</span></p>
+                      <div className="grid gap-2">
+                        {['breakfast', 'lunch', 'dinner'].map((meal) => (
+                          <div key={meal} className="flex items-center justify-between rounded-3xl border border-gray-100 bg-gray-50 px-4 py-3 text-sm">
+                            <span className="capitalize">{meal}</span>
+                            <span className={todayAttendance[meal]?.status === 'present' ? 'text-green-600' : 'text-gray-500'}>
+                              {todayAttendance[meal]?.status === 'present' ? 'Marked' : 'Pending'}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-sm text-gray-500">No active subscription yet. Subscribe to start attendance tracking and meal delivery.</p>
+                  )
+                ) : (
+                  <p className="text-sm text-gray-500">Login as a student to see your attendance status and subscription details.</p>
+                )}
+              </div>
+            </div>
+
+            <div className="rounded-3xl bg-white p-6 shadow-sm border border-gray-100">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-xl font-semibold">Scan & Share</h3>
+                  <p className="text-sm text-gray-500">Open this shop directly from any device.</p>
+                </div>
+                <FaQrcode className="text-orange-500" />
+              </div>
+              <div className="mt-5 rounded-3xl bg-gray-50 p-4 text-center">
+                {qrImage ? (
+                  <img src={qrImage} alt="Shop QR Code" className="mx-auto h-56 w-56 rounded-3xl object-cover" />
+                ) : (
+                  <p className="text-sm text-gray-500">QR code unavailable</p>
+                )}
+              </div>
+              <p className="mt-4 text-xs text-gray-500">Scan this QR to jump directly to the mess page or copy the link above.</p>
+            </div>
+          </aside>
         </div>
       </div>
     </div>

@@ -10,6 +10,7 @@ Complete guide for creating and testing admin account.
 Email:      admin@mahii.dev
 Password:   NewAdmin@2026!
 Secret Key: swaadsetu_admin_secret_key_2026_newkey
+OWRlNWU4MmYtMGJlYi00NmQzLTk1NzItM2I3YzNiMzNmNDg3MTE3NjcyMTY2
 ```
 
 **⚠️ IMPORTANT:** Change these credentials and secret key immediately in production!

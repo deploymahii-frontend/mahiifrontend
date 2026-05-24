@@ -2,6 +2,8 @@ import React from 'react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
 const RevenueChart = ({ data, title }) => {
+  const chartData = Array.isArray(data) ? data : [];
+
   return (
     <div className="bg-white dark:bg-gray-800 rounded-2xl p-6 shadow-sm">
       <div className="flex justify-between items-center mb-6">
@@ -16,7 +18,7 @@ const RevenueChart = ({ data, title }) => {
         </div>
       </div>
       <ResponsiveContainer width="100%" height={300}>
-        <AreaChart data={data}>
+        <AreaChart data={chartData}>
           <defs>
             <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
               <stop offset="5%" stopColor="#FF6B35" stopOpacity={0.3}/>

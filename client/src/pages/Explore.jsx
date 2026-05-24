@@ -23,7 +23,8 @@ import {
   Locate,
   Search
 } from 'lucide-react';
-import { shopAPI } from '../services/api';
+import { shopAPI, subscriptionAPI } from '../services/api';
+import { useAuth } from '../contexts/AuthContext';
 import { motion, AnimatePresence } from 'framer-motion';
 import Footer from '../components/common/Footer';
 import toast from 'react-hot-toast';
@@ -44,6 +45,8 @@ const Explore = () => {
     return localStorage.getItem('selectedLocation') || 'Kolhapur';
   });
   const [showLocationDropdown, setShowLocationDropdown] = useState(false);
+  const [subscribedShopIds, setSubscribedShopIds] = useState([]);
+  const { user } = useAuth();
 
   // Simplified filters - only essential ones
   const [filters, setFilters] = useState({
@@ -167,6 +170,26 @@ const Explore = () => {
       getLocation();
     }
   }, [getLocation]);
+
+  useEffect(() => {
+    if (user?.role === 'customer') {
+      fetchSubscribedShopIds();
+    } else {
+      setSubscribedShopIds([]);
+    }
+  }, [user]);
+
+  const fetchSubscribedShopIds = async () => {
+    try {
+      const response = await subscriptionAPI.getMySubscriptions();
+      const activeShopIds = response.data.subscriptions
+        ?.filter((sub) => sub.isActive && sub.shopId?._id)
+        .map((sub) => sub.shopId._id) || [];
+      setSubscribedShopIds(activeShopIds);
+    } catch (error) {
+      console.error('Unable to load subscription status:', error);
+    }
+  };
 
   useEffect(() => {
     localStorage.setItem('exploreViewMode', viewMode);
@@ -393,17 +416,12 @@ const Explore = () => {
                   <span className="font-medium text-xs">{shop.rating?.toFixed(1) || 'New'}</span>
                 </div>
               </div>
-              
-              <div className="flex items-center gap-1 text-xs text-gray-500 mb-2">
-                <MapPin size={10} className="shrink-0" />
-                <span className="truncate">{shop.location?.area}, {shop.location?.city}</span>
-                {shop.distance && (
-                  <span className="text-gray-400 whitespace-nowrap">
-                    • {formatDistance(shop.distance)}
-                  </span>
+                {subscribedShopIds.includes(shop._id) && (
+                  <div className="inline-flex items-center gap-1 text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full mb-2">
+                    <span className="w-2 h-2 bg-green-700 rounded-full"></span>
+                    Subscribed
+                  </div>
                 )}
-              </div>
-              
               <div className="flex items-center gap-2">
                 <div className="flex items-center gap-0.5 text-xs bg-gray-100 px-2 py-1 rounded-full">
                   <DollarSign size={10} className="text-gray-500" />

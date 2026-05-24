@@ -48,26 +48,28 @@ const AdminDashboard = () => {
     profit: 0
   });
 
-  const [revenueData, setRevenueData] = useState([
-    { name: 'Jan', revenue: 4000 },
-    { name: 'Feb', revenue: 3000 },
-    { name: 'Mar', revenue: 5000 },
-    { name: 'Apr', revenue: 7000 },
-    { name: 'May', revenue: 6000 },
-    { name: 'Jun', revenue: 9000 },
-  ]);
+  const [revenueData, setRevenueData] = useState([]);
+  const [salesData, setSalesData] = useState([]);
+  const [recentActivities, setRecentActivities] = useState([]);
+  const [topSellingProducts, setTopSellingProducts] = useState([]);
 
-  const [salesData, setSalesData] = useState([
-    { name: 'Mess', value: 45, color: '#FF6B35' },
-    { name: 'Hotel', value: 25, color: '#4CAF50' },
-    { name: 'Cafe', value: 15, color: '#2196F3' },
-    { name: 'Dessert', value: 10, color: '#FFC107' },
-    { name: 'Stall', value: 5, color: '#9C27B0' },
-  ]);
+  const getTimeAgo = (dateValue) => {
+    const date = new Date(dateValue);
+    const diffMinutes = Math.floor((new Date() - date) / 60000);
+    if (diffMinutes < 1) return 'Just now';
+    if (diffMinutes < 60) return `${diffMinutes} min ago`;
+    if (diffMinutes < 1440) return `${Math.floor(diffMinutes / 60)} hour${Math.floor(diffMinutes / 60) === 1 ? '' : 's'} ago`;
+    return `${Math.floor(diffMinutes / 1440)} day${Math.floor(diffMinutes / 1440) === 1 ? '' : 's'} ago`;
+  };
 
   useEffect(() => {
     if (user?.role === 'admin' || user?.role === 'super_admin') {
       fetchDashboardData();
+      
+      // Set up real-time polling every 30 seconds
+      const interval = setInterval(fetchDashboardData, 30000);
+      
+      return () => clearInterval(interval);
     }
   }, [user]);
 
@@ -83,10 +85,37 @@ const AdminDashboard = () => {
       ]);
 
       const stats = statsResponse.data;
-      const revenueData = revenueResponse.data.data || [];
-      const salesData = salesResponse.data.data || [];
+      const revenueData = Array.isArray(revenueResponse.data.data) ? revenueResponse.data.data : [];
+      const salesData = Array.isArray(salesResponse.data.data) ? salesResponse.data.data : [];
       const userData = userResponse.data.data || {};
       const orderData = orderResponse.data.data || {};
+
+      const activities = [];
+      if (Array.isArray(stats.recentOrders)) {
+        activities.push(...stats.recentOrders.slice(0, 3).map((order) => ({
+          id: `order-${order._id}`,
+          type: 'order',
+          user: order.userId?.name || 'Customer',
+          action: 'placed an order',
+          amount: `₹${order.total?.toLocaleString() || 0}`,
+          time: getTimeAgo(order.createdAt),
+          icon: ShoppingBag,
+          color: 'bg-blue-500',
+        })));
+      }
+
+      if (Array.isArray(stats.pendingShopsDetails)) {
+        activities.push(...stats.pendingShopsDetails.slice(0, 2).map((shop) => ({
+          id: `shop-${shop._id}`,
+          type: 'shop',
+          user: shop.ownerId?.name || 'Shop Owner',
+          action: 'submitted a shop registration',
+          amount: '',
+          time: getTimeAgo(shop.createdAt),
+          icon: Store,
+          color: 'bg-purple-500',
+        })));
+      }
 
       setStats({
         totalUsers: userData.totalUsers || 0,
@@ -102,6 +131,8 @@ const AdminDashboard = () => {
 
       setRevenueData(revenueData);
       setSalesData(salesData);
+      setRecentActivities(activities.slice(0, 4));
+      setTopSellingProducts(Array.isArray(stats.topProducts) ? stats.topProducts : []);
     } catch (error) {
       console.error('Error fetching dashboard data:', error);
       toast.error('Failed to load dashboard data');
@@ -197,8 +228,8 @@ const AdminDashboard = () => {
 
               {/* Recent Activity & Top Selling */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-                <RecentActivity />
-                <TopSellingTable />
+                <RecentActivity activities={recentActivities} />
+                <TopSellingTable products={topSellingProducts} />
               </div>
 
               {/* Quick Actions */}
@@ -215,10 +246,10 @@ const AdminDashboard = () => {
                   <Store size={18} className="text-[#FF6B35]" />
                   <span className="text-sm font-medium">Manage Shops</span>
                 </Link>
-                <button className="flex items-center justify-center gap-2 p-4 bg-white dark:bg-gray-800 rounded-xl shadow-sm hover:shadow-md transition">
+                <Link to="/admin/settings" className="flex items-center justify-center gap-2 p-4 bg-white dark:bg-gray-800 rounded-xl shadow-sm hover:shadow-md transition">
                   <Settings size={18} className="text-[#FF6B35]" />
                   <span className="text-sm font-medium">Settings</span>
-                </button>
+                </Link>
               </div>
             </>
           )}

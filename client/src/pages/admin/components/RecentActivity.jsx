@@ -1,14 +1,16 @@
 import React from 'react';
 import { Clock, ShoppingBag, UserPlus, Store, DollarSign } from 'lucide-react';
 
-const activities = [
+const defaultActivities = [
   { id: 1, type: 'order', user: 'Rahul Sharma', action: 'placed an order', amount: '₹349', time: '2 min ago', icon: ShoppingBag, color: 'bg-blue-500' },
   { id: 2, type: 'user', user: 'Priya Patel', action: 'registered as customer', time: '15 min ago', icon: UserPlus, color: 'bg-green-500' },
   { id: 3, type: 'shop', user: 'Student Mess Hub', action: 'registered as shop', time: '1 hour ago', icon: Store, color: 'bg-purple-500' },
   { id: 4, type: 'payment', user: 'Amit Kumar', action: 'completed payment', amount: '₹1,299', time: '3 hours ago', icon: DollarSign, color: 'bg-yellow-500' },
 ];
 
-const RecentActivity = () => {
+const RecentActivity = ({ activities = [] }) => {
+  const displayActivities = Array.isArray(activities) && activities.length ? activities : defaultActivities;
+
   return (
     <div className="bg-white dark:bg-gray-800 rounded-2xl p-6 shadow-sm">
       <div className="flex justify-between items-center mb-4">
@@ -16,7 +18,7 @@ const RecentActivity = () => {
         <button className="text-sm text-[#FF6B35] hover:underline">View All</button>
       </div>
       <div className="space-y-4">
-        {activities.map((activity) => (
+        {displayActivities.map((activity) => (
           <div key={activity.id} className="flex items-center gap-3">
             <div className={`w-10 h-10 ${activity.color} rounded-xl flex items-center justify-center`}>
               <activity.icon size={18} className="text-white" />

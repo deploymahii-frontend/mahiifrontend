@@ -84,6 +84,8 @@ export const shopAPI = {
   uploadGallery: (formData) => api.post('/shops/media/gallery', formData, { headers: { 'Content-Type': 'multipart/form-data' } }),
   uploadVideo: (formData) => api.post('/shops/media/video', formData, { headers: { 'Content-Type': 'multipart/form-data' } }),
   deleteImage: (imageId) => api.delete(`/shops/media/image/${imageId}`),
+  uploadLocal: (shopId, formData) => api.post(`/shops/${shopId}/local-upload`, formData, { headers: { 'Content-Type': 'multipart/form-data' } }),
+  deleteGalleryImage: (shopId, url) => api.delete(`/shops/${shopId}/gallery`, { data: { url } }),
   
   // Shop Edit Approval Workflow
   submitEditForApproval: (shopId, data) => api.post(`/shops/${shopId}/submit-edit`, data),

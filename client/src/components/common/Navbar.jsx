@@ -167,7 +167,11 @@ const Navbar = () => {
   useEffect(() => {
     const savedLocation = localStorage.getItem('userLocation');
     if (savedLocation) {
-      setSelectedLocation(JSON.parse(savedLocation));
+      try {
+        setSelectedLocation(JSON.parse(savedLocation));
+      } catch {
+        setSelectedLocation({ address: savedLocation });
+      }
     } else {
       // Try to get user's current location
       getCurrentLocation();

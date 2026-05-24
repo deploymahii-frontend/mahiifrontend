@@ -34,6 +34,7 @@ const ShopDashboard = () => {
   const [showSpecialDishModal, setShowSpecialDishModal] = useState(false);
   const [orders, setOrders] = useState([]);
   const [subscriptions, setSubscriptions] = useState([]);
+  const [products, setProducts] = useState([]);
   const [stats, setStats] = useState({
     totalOrders: 0, activeSubscriptions: 0, totalRevenue: 0,
     pendingOrders: 0, averageRating: 0, totalStudents: 0,
@@ -68,6 +69,10 @@ const ShopDashboard = () => {
         // Fetch attendance analytics
         const analyticsRes = await attendanceAPI.getAnalytics(userShop._id);
         setAttendanceAnalytics(analyticsRes.data.analytics);
+
+        // Fetch products for menu management
+        const productsRes = await shopAPI.getShopProducts(userShop._id);
+        setProducts(productsRes.data.products || []);
 
         // Calculate stats
         const totalOrders = ordersRes.data.orders?.length || 0;
@@ -132,13 +137,15 @@ const ShopDashboard = () => {
   };
 
   // Prepare chart data
-  const attendanceChartData = attendanceAnalytics?.dailyData?.slice(-7).map(d => ({
-    date: format(parseISO(d.date), 'MMM dd'),
-    breakfast: d.breakfast,
-    lunch: d.lunch,
-    dinner: d.dinner,
-    total: d.total
-  })) || [];
+  const attendanceChartData = (Array.isArray(attendanceAnalytics?.dailyData) ? attendanceAnalytics.dailyData : [])
+    .slice(-7)
+    .map(d => ({
+      date: format(parseISO(d.date), 'MMM dd'),
+      breakfast: d.breakfast,
+      lunch: d.lunch,
+      dinner: d.dinner,
+      total: d.total
+    }));
 
   const mealDistributionData = attendanceAnalytics?.mealDistribution ? [
     { name: 'Breakfast', value: attendanceAnalytics.mealDistribution.breakfast, color: '#FF6B35' },
@@ -161,7 +168,8 @@ const ShopDashboard = () => {
     { id: 'menu', label: 'Menu', icon: <Utensils size={20} /> },
     { id: 'students', label: 'Students', icon: <Users size={20} />, count: stats.totalStudents },
     { id: 'earnings', label: 'Earnings', icon: <DollarSign size={20} /> },
-    { id: 'settings', label: 'Settings', icon: <Settings size={20} /> }
+    { id: 'settings', label: 'Settings', icon: <Settings size={20} /> },
+    { id: 'help', label: 'Help Center', icon: <MessageSquare size={20} /> }
   ];
 
   if (!user || user.role !== 'shopowner') {
@@ -540,6 +548,234 @@ const ShopDashboard = () => {
                           <Tooltip />
                         </RePieChart>
                       </ResponsiveContainer>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {activeTab === 'orders' && (
+                <div className="space-y-6">
+                  <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+                    <div className="p-5 border-b flex items-center justify-between">
+                      <div>
+                        <h3 className="font-semibold text-gray-800">Orders</h3>
+                        <p className="text-sm text-gray-500">Manage recent orders and order status.</p>
+                      </div>
+                      <span className="text-sm text-gray-500">{orders.length} orders</span>
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left">
+                        <thead className="bg-gray-50">
+                          <tr>
+                            <th className="p-4 text-xs font-semibold uppercase text-gray-500">Order ID</th>
+                            <th className="p-4 text-xs font-semibold uppercase text-gray-500">Customer</th>
+                            <th className="p-4 text-xs font-semibold uppercase text-gray-500">Total</th>
+                            <th className="p-4 text-xs font-semibold uppercase text-gray-500">Status</th>
+                            <th className="p-4 text-xs font-semibold uppercase text-gray-500">Date</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-100">
+                          {orders.map((order) => (
+                            <tr key={order._id} className="hover:bg-gray-50">
+                              <td className="p-4 text-sm text-gray-700">{order._id}</td>
+                              <td className="p-4 text-sm text-gray-700">{order.userId?.name || 'Customer'}</td>
+                              <td className="p-4 text-sm text-gray-700">₹{order.total?.toLocaleString() || 0}</td>
+                              <td className="p-4 text-sm font-medium text-gray-700">{order.orderStatus || 'Unknown'}</td>
+                              <td className="p-4 text-sm text-gray-700">{order.createdAt ? format(new Date(order.createdAt), 'dd MMM') : '-'}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {activeTab === 'subscriptions' && (
+                <div className="space-y-6">
+                  <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+                    <div className="p-5 border-b flex items-center justify-between">
+                      <div>
+                        <h3 className="font-semibold text-gray-800">Subscriptions</h3>
+                        <p className="text-sm text-gray-500">View active student subscriptions.</p>
+                      </div>
+                      <span className="text-sm text-gray-500">{subscriptions.length} active</span>
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left">
+                        <thead className="bg-gray-50">
+                          <tr>
+                            <th className="p-4 text-xs font-semibold uppercase text-gray-500">Student</th>
+                            <th className="p-4 text-xs font-semibold uppercase text-gray-500">Plan</th>
+                            <th className="p-4 text-xs font-semibold uppercase text-gray-500">Status</th>
+                            <th className="p-4 text-xs font-semibold uppercase text-gray-500">Start Date</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-100">
+                          {subscriptions.map((sub) => (
+                            <tr key={sub._id} className="hover:bg-gray-50">
+                              <td className="p-4 text-sm text-gray-700">{sub.userId?.name || 'Student'}</td>
+                              <td className="p-4 text-sm text-gray-700">{sub.planName || 'Standard'}</td>
+                              <td className="p-4 text-sm text-gray-700">{sub.isActive ? 'Active' : 'Inactive'}</td>
+                              <td className="p-4 text-sm text-gray-700">{sub.createdAt ? format(new Date(sub.createdAt), 'dd MMM yyyy') : '-'}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {activeTab === 'menu' && (
+                <div className="space-y-6">
+                  <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+                    <div className="p-5 border-b flex items-center justify-between">
+                      <div>
+                        <h3 className="font-semibold text-gray-800">Menu Management</h3>
+                        <p className="text-sm text-gray-500">Your current shop products.</p>
+                      </div>
+                      <span className="text-sm text-gray-500">{products.length} items</span>
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left">
+                        <thead className="bg-gray-50">
+                          <tr>
+                            <th className="p-4 text-xs font-semibold uppercase text-gray-500">Product</th>
+                            <th className="p-4 text-xs font-semibold uppercase text-gray-500">Category</th>
+                            <th className="p-4 text-xs font-semibold uppercase text-gray-500">Price</th>
+                            <th className="p-4 text-xs font-semibold uppercase text-gray-500">Available</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-100">
+                          {products.map((product) => (
+                            <tr key={product._id} className="hover:bg-gray-50">
+                              <td className="p-4 text-sm text-gray-700">{product.name}</td>
+                              <td className="p-4 text-sm text-gray-700">{product.category || 'N/A'}</td>
+                              <td className="p-4 text-sm text-gray-700">₹{product.price?.toLocaleString() || 0}</td>
+                              <td className="p-4 text-sm font-medium text-gray-700">{product.isAvailable ? 'Yes' : 'No'}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {activeTab === 'students' && (
+                <div className="space-y-6">
+                  <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+                    <div className="p-5 border-b flex items-center justify-between">
+                      <div>
+                        <h3 className="font-semibold text-gray-800">Students</h3>
+                        <p className="text-sm text-gray-500">Active subscribers and meal usage.</p>
+                      </div>
+                      <span className="text-sm text-gray-500">{students.length} students</span>
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left">
+                        <thead className="bg-gray-50">
+                          <tr>
+                            <th className="p-4 text-xs font-semibold uppercase text-gray-500">Name</th>
+                            <th className="p-4 text-xs font-semibold uppercase text-gray-500">Email</th>
+                            <th className="p-4 text-xs font-semibold uppercase text-gray-500">Meals Used</th>
+                            <th className="p-4 text-xs font-semibold uppercase text-gray-500">Attendance</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-100">
+                          {students.map((student) => (
+                            <tr key={student.id} className="hover:bg-gray-50">
+                              <td className="p-4 text-sm text-gray-700">{student.name}</td>
+                              <td className="p-4 text-sm text-gray-700">{student.email}</td>
+                              <td className="p-4 text-sm text-gray-700">{student.mealsConsumed || 0}</td>
+                              <td className="p-4 text-sm text-gray-700">{student.attendance?.rate || 0}%</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {activeTab === 'earnings' && (
+                <div className="space-y-6">
+                  <div className="grid lg:grid-cols-2 gap-6">
+                    <div className="bg-white rounded-xl p-5 shadow-sm border border-gray-100">
+                      <h3 className="font-semibold text-gray-800 mb-4">Earnings Summary</h3>
+                      <p className="text-gray-600 mb-4">Total revenue and subscription performance.</p>
+                      <div className="grid grid-cols-1 gap-4">
+                        <div className="bg-gray-50 rounded-xl p-4">
+                          <p className="text-sm text-gray-500">Total Revenue</p>
+                          <p className="text-3xl font-bold text-gray-800">₹{stats.totalRevenue.toLocaleString()}</p>
+                        </div>
+                        <div className="bg-gray-50 rounded-xl p-4">
+                          <p className="text-sm text-gray-500">Active Subscriptions</p>
+                          <p className="text-3xl font-bold text-gray-800">{stats.activeSubscriptions}</p>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="bg-white rounded-xl p-5 shadow-sm border border-gray-100">
+                      <h3 className="font-semibold text-gray-800 mb-4">Revenue Trend</h3>
+                      <ResponsiveContainer width="100%" height={300}>
+                        <ReLineChart data={revenueData}>
+                          <CartesianGrid strokeDasharray="3 3" />
+                          <XAxis dataKey="date" />
+                          <YAxis />
+                          <Tooltip formatter={(value) => `₹${value}`} />
+                          <Line type="monotone" dataKey="amount" stroke="#FF6B35" strokeWidth={2} dot={false} />
+                        </ReLineChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {activeTab === 'settings' && (
+                <div className="space-y-6">
+                  <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+                    <h3 className="font-semibold text-gray-800 mb-4">Shop Settings</h3>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      <div>
+                        <p className="text-sm text-gray-500">Shop Name</p>
+                        <p className="mt-2 text-gray-800 font-medium">{shop?.name || 'N/A'}</p>
+                      </div>
+                      <div>
+                        <p className="text-sm text-gray-500">Category</p>
+                        <p className="mt-2 text-gray-800 font-medium">{shop?.category || 'N/A'}</p>
+                      </div>
+                      <div>
+                        <p className="text-sm text-gray-500">Location</p>
+                        <p className="mt-2 text-gray-800 font-medium">{shop?.location?.area}, {shop?.location?.city}</p>
+                      </div>
+                      <div>
+                        <p className="text-sm text-gray-500">Phone</p>
+                        <p className="mt-2 text-gray-800 font-medium">{shop?.phone || 'N/A'}</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {activeTab === 'help' && (
+                <div className="space-y-6">
+                  <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+                    <h3 className="font-semibold text-gray-800 mb-4">Help Center</h3>
+                    <p className="text-gray-600 mb-4">Need help? Use these links to get support for your shop dashboard.</p>
+                    <div className="grid gap-4">
+                      <div className="bg-gray-50 rounded-xl p-4">
+                        <h4 className="font-semibold text-gray-800">Support</h4>
+                        <p className="text-sm text-gray-500">If you see issues with orders, subscriptions, or attendance, contact support@mahii.dev.</p>
+                      </div>
+                      <div className="bg-gray-50 rounded-xl p-4">
+                        <h4 className="font-semibold text-gray-800">Documentation</h4>
+                        <p className="text-sm text-gray-500">Check the help docs for managing menu items, subscriptions, and shop settings.</p>
+                      </div>
+                      <div className="bg-gray-50 rounded-xl p-4">
+                        <h4 className="font-semibold text-gray-800">Feedback</h4>
+                        <p className="text-sm text-gray-500">Share dashboard feedback so we can improve your experience.</p>
+                      </div>
                     </div>
                   </div>
                 </div>

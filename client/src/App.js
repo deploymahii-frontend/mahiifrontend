@@ -32,10 +32,22 @@ import ShopDashboard from './pages/shop/ShopDashboard';
 import ShopOrders from './pages/shop/ShopOrders';
 import ShopMenu from './pages/shop/ShopMenu';
 import ShopAnalytics from './pages/shop/ShopAnalytics';
+import ShopSubscriptions from './pages/shop/ShopSubscriptions';
+import ShopStudents from './pages/shop/ShopStudents';
+import ShopAttendance from './pages/shop/ShopAttendance';
+import ShopEarnings from './pages/shop/ShopEarnings';
 import ShopSettings from './pages/shop/ShopSettings';
+import ShopHelp from './pages/shop/ShopHelp';
 import AdminDashboard from './pages/admin/AdminDashboard';
 import AdminChatDashboard from './pages/admin/AdminChatDashboard';
 import ShopApproval from './pages/admin/ShopApproval';
+import AdminAnalytics from './pages/admin/AdminAnalytics';
+import AdminUsers from './pages/admin/AdminUsers';
+import AdminShops from './pages/admin/AdminShops';
+import ShopOffersEditorPage from './pages/admin/ShopOffersEditorPage';
+import AdminPayments from './pages/admin/AdminPayments';
+import AdminReports from './pages/admin/AdminReports';
+import AdminSettings from './pages/admin/AdminSettings';
 import ShopSetup from './pages/shopowner/ShopSetup';
 import PendingApproval from './pages/shopowner/PendingApproval';
 import Settings from './pages/Settings';
@@ -82,12 +94,24 @@ function App() {
                   <Route path="/shop/pending-approval" element={<ProtectedRoute allowedRoles={['shopowner']} requireApproval={false}><PendingApproval /></ProtectedRoute>} />
                   <Route path="/shop/dashboard" element={<ProtectedRoute allowedRoles={['shopowner']} requireApproval={true}><ShopDashboard /></ProtectedRoute>} />
                   <Route path="/shop/orders" element={<ProtectedRoute allowedRoles={['shopowner']} requireApproval={true}><ShopOrders /></ProtectedRoute>} />
+                  <Route path="/shop/subscriptions" element={<ProtectedRoute allowedRoles={['shopowner']} requireApproval={true}><ShopSubscriptions /></ProtectedRoute>} />
                   <Route path="/shop/menu" element={<ProtectedRoute allowedRoles={['shopowner']} requireApproval={true}><ShopMenu /></ProtectedRoute>} />
+                  <Route path="/shop/students" element={<ProtectedRoute allowedRoles={['shopowner']} requireApproval={true}><ShopStudents /></ProtectedRoute>} />
+                  <Route path="/shop/attendance" element={<ProtectedRoute allowedRoles={['shopowner']} requireApproval={true}><ShopAttendance /></ProtectedRoute>} />
                   <Route path="/shop/analytics" element={<ProtectedRoute allowedRoles={['shopowner']} requireApproval={true}><ShopAnalytics /></ProtectedRoute>} />
+                  <Route path="/shop/earnings" element={<ProtectedRoute allowedRoles={['shopowner']} requireApproval={true}><ShopEarnings /></ProtectedRoute>} />
                   <Route path="/shop/settings" element={<ProtectedRoute allowedRoles={['shopowner']} requireApproval={true}><ShopSettings /></ProtectedRoute>} />
+                  <Route path="/shop/help" element={<ProtectedRoute allowedRoles={['shopowner']} requireApproval={true}><ShopHelp /></ProtectedRoute>} />
                   <Route path="/admin/dashboard" element={<ProtectedRoute allowedRoles={['admin', 'super_admin']}><AdminDashboard /></ProtectedRoute>} />
                   <Route path="/admin/chat" element={<ProtectedRoute allowedRoles={['admin', 'super_admin']}><AdminChatDashboard /></ProtectedRoute>} />
                   <Route path="/admin/shop-approvals" element={<ProtectedRoute allowedRoles={['admin', 'super_admin']}><ShopApproval /></ProtectedRoute>} />
+                  <Route path="/admin/analytics" element={<ProtectedRoute allowedRoles={['admin', 'super_admin']}><AdminAnalytics /></ProtectedRoute>} />
+                  <Route path="/admin/users" element={<ProtectedRoute allowedRoles={['admin', 'super_admin']}><AdminUsers /></ProtectedRoute>} />
+                  <Route path="/admin/shops" element={<ProtectedRoute allowedRoles={['admin', 'super_admin']}><AdminShops /></ProtectedRoute>} />
+                  <Route path="/admin/shops/:id/offers" element={<ProtectedRoute allowedRoles={['admin', 'super_admin']}><ShopOffersEditorPage /></ProtectedRoute>} />
+                  <Route path="/admin/payments" element={<ProtectedRoute allowedRoles={['admin', 'super_admin']}><AdminPayments /></ProtectedRoute>} />
+                  <Route path="/admin/reports" element={<ProtectedRoute allowedRoles={['admin', 'super_admin']}><AdminReports /></ProtectedRoute>} />
+                  <Route path="/admin/settings" element={<ProtectedRoute allowedRoles={['admin', 'super_admin']}><AdminSettings /></ProtectedRoute>} />
                   
                   {/* Protected Routes */}
                   <Route path="/profile" element={<ProtectedRoute allowedRoles={['customer']}><CustomerDashboard /></ProtectedRoute>} />
