@@ -166,6 +166,16 @@ const Home = () => {
     searchInputRef.current?.focus();
   };
 
+  const handleSlideCtaClick = (link) => {
+    if (link?.startsWith("http://") || link?.startsWith("https://")) {
+      // External link - open in new tab
+      window.open(link, "_blank", "noopener,noreferrer");
+    } else {
+      // Internal link - use navigation
+      navigate(link);
+    }
+  };
+
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (searchInputRef.current && !searchInputRef.current.contains(event.target)) {
@@ -178,22 +188,26 @@ const Home = () => {
 
   const slides = [
     {
+      title: "Special Offer Shree Mess 25/5/26",
+      desc: "Discounts on Mango Ras at Shree Mess, exclusively for Mahii users",
+      image: "/sliderdata/mangoras.jpeg",
+      cta: "Discount Now",
+      link: "https://www.instagram.com/mahii.yourfriend?igsh=ajJoMHd4ZndkNHJy",
+    },
+    {
       title: "Gold Flash Sale",
-      desc: "Get premium membership for students at just ₹1",
+      desc: "Get premium membership for students at just ₹10",
       image: "/sliderdata/WhatsApp%20Image%202026-05-07%20at%205.13.19%20PM.jpeg",
       cta: "Join Gold",
+      link: "/membership",
     },
-    {
-      title: "Late Night Hunger?",
-      desc: "Order from cafes & mess open till midnight",
-      image: "/sliderdata/WhatsApp%20Image%202026-05-07%20at%205.13.19%20PM%20(1).jpeg",
-      cta: "Order Now",
-    },
+    
     {
       title: "Budget Meals",
-      desc: "Delicious meals starting from ₹79 only",
+      desc: "Delicious meals starting from ₹70 only",
       image: "/sliderdata/WhatsApp%20Image%202026-05-07%20at%205.13.19%20PM%20(2).jpeg",
       cta: "Explore",
+      link: "/explore?maxCost=200",
     },
   ];
 
@@ -221,9 +235,9 @@ const Home = () => {
   ];
 
   const popularNearYou = [
-    { name: "Biotech", rating: "4.2", location: "Ujalaiwadi, 3.6 km", cuisine: "North Indian", price: "₹600 for two", image: "/images/Popular Near You/Biotech.jpeg", offer: "Flat 10% off on walk-in" },
-    { name: "EPH", rating: "4.2", location: "Tarabai Park, 2.2 km", cuisine: "Fast Food", price: "₹300 for two", image: "/images/Popular Near You/Eph.jpeg", offer: "Up to 10% off with bank offers" },
-    { name: "shree mess", rating: "4.7", location: "Sarnobatwadi, 4.6 km", cuisine: "North Indian", price: "₹500 for two", image: "/images/Popular Near You/shree mess.png", offer: "Flat 10% off on pre-booking" },
+    { name: "shree mess", rating: "4.7", location: "Vrundavan Colony, Near KIT", cuisine: "North Indian", price: "₹500 for two", image: "/images/Popular Near You/shree mess.png", offer: "Flat 10 mango ras on pre-booking" },
+    { name: "Biotech", rating: "4.2", location: "Near KIT's Kolhapur, kolhpur", cuisine: "North Indian", price: "₹600 for two", image: "/images/Popular Near You/Biotech.jpeg" },
+    { name: "EPH", rating: "4.2", location: "Near KIT's Kolhapur, kolhapur", cuisine: "Fast Food", price: "₹300 for two", image: "/images/Popular Near You/Eph.jpeg" },
   ];
 
   const popularLocationsList = [
@@ -387,7 +401,7 @@ const Home = () => {
                 <div className="p-6 md:p-8 flex-1 text-center md:text-left">
                   <h2 className="text-2xl md:text-4xl lg:text-5xl font-black text-amber-800 leading-tight uppercase">{slides[currentSlide].title}</h2>
                   <p className="text-amber-700 mt-2 text-sm md:text-base">{slides[currentSlide].desc}</p>
-                  <button onClick={() => navigate("/explore")} className="mt-4 bg-gray-900 text-white px-6 py-2 rounded-full text-sm font-semibold hover:bg-gray-800 transition shadow-md">
+                  <button onClick={() => handleSlideCtaClick(slides[currentSlide].link)} className="mt-4 bg-gray-900 text-white px-6 py-2 rounded-full text-sm font-semibold hover:bg-gray-800 transition shadow-md">
                     {slides[currentSlide].cta} →
                   </button>
                 </div>

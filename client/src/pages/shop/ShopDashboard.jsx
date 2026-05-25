@@ -33,6 +33,11 @@ const ShopDashboard = () => {
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [uploadingGallery, setUploadingGallery] = useState(false);
   const [galleryFile, setGalleryFile] = useState(null);
+  const [offers, setOffers] = useState([]);
+  const [showOffersModal, setShowOffersModal] = useState(false);
+  const [editingOfferIndex, setEditingOfferIndex] = useState(null);
+  const [offerForm, setOfferForm] = useState({ title: '', description: '', discount: '', code: '' });
+  const [savingOffers, setSavingOffers] = useState(false);
 
   useEffect(() => {
     if (user?.role === 'shopowner') {
@@ -46,6 +51,7 @@ const ShopDashboard = () => {
       const shopsRes = await shopAPI.getMyShops();
       const userShop = shopsRes.data.shops?.[0];
       setShop(userShop);
+      setOffers(userShop?.offers || []);
 
       if (userShop) {
         const [ordersRes, subsRes, analyticsRes] = await Promise.all([
@@ -142,6 +148,58 @@ const ShopDashboard = () => {
     }
   };
 
+  const handleOfferChange = (field, value) => {
+    setOfferForm((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const handleStartEditOffer = (index) => {
+    setEditingOfferIndex(index);
+    setOfferForm({ ...offers[index] });
+    setShowOffersModal(true);
+  };
+
+  const handleStartAddOffer = () => {
+    setEditingOfferIndex(null);
+    setOfferForm({ title: '', description: '', discount: '', code: '' });
+    setShowOffersModal(true);
+  };
+
+  const handleRemoveOffer = (index) => {
+    setOffers((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const handleSaveOffer = () => {
+    if (!offerForm.title || !offerForm.description) {
+      toast.error('Please add a title and description for the offer');
+      return;
+    }
+
+    setOffers((prev) => {
+      if (editingOfferIndex !== null) {
+        return prev.map((offer, i) => (i === editingOfferIndex ? offerForm : offer));
+      }
+      return [...prev, offerForm];
+    });
+    setShowOffersModal(false);
+    setEditingOfferIndex(null);
+    setOfferForm({ title: '', description: '', discount: '', code: '' });
+  };
+
+  const handleSaveOffers = async () => {
+    if (!shop) return;
+    setSavingOffers(true);
+    try {
+      await shopAPI.updateShop(shop._id, { offers });
+      setShop((prev) => ({ ...prev, offers }));
+      toast.success('Offers saved successfully');
+    } catch (error) {
+      console.error('Failed to save offers:', error);
+      toast.error(error.response?.data?.message || 'Failed to save offers');
+    } finally {
+      setSavingOffers(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-950">
@@ -186,12 +244,11 @@ const ShopDashboard = () => {
     ? shop.gallery
     : [shop.coverImage, shop.logo]).filter(Boolean).slice(0, 4);
 
-  const offers = shop.offers?.length
-    ? shop.offers
-    : [
-        { title: 'Launch Offer', description: '20% off for first 50 customers' },
-        { title: 'Weekend Special', description: 'Buy 2 get 1 free on select meals' },
-      ];
+  const offersToShow = offers;
+  const defaultOfferHints = [
+    { title: 'Launch Offer', description: '20% off for first 50 customers' },
+    { title: 'Weekend Special', description: 'Buy 2 get 1 free on select meals' },
+  ];
 
   const popularDishes = shop.popularDishes?.length
     ? shop.popularDishes
@@ -427,16 +484,137 @@ const ShopDashboard = () => {
                 ))}
               </div>
               <div className="mt-4">
-                <h4 className="text-sm font-semibold text-gray-900">Offers</h4>
-                <ul className="mt-3 space-y-2 text-sm text-gray-600">
-                  {offers.map((offer, idx) => (
-                    <li key={idx} className="rounded-2xl bg-gray-50 p-3 border border-gray-100">
-                      <p className="font-medium text-gray-900">{offer.title}</p>
-                      <p>{offer.description}</p>
-                    </li>
-                  ))}
-                </ul>
+                <div className="flex items-center justify-between gap-4 mb-4">
+                  <div>
+                    <h4 className="text-sm font-semibold text-gray-900">Offers</h4>
+                    <p className="text-xs text-gray-500">Manage your shop coupons for students</p>
+                  </div>
+                  <button
+                    onClick={handleStartAddOffer}
+                    className="rounded-full bg-orange-500 text-white px-4 py-2 text-xs font-semibold hover:bg-orange-600 transition"
+                  >
+                    Add Offer
+                  </button>
+                </div>
+                {offersToShow.length > 0 ? (
+                  <ul className="mt-3 space-y-2 text-sm text-gray-600">
+                    {offersToShow.map((offer, idx) => (
+                      <li key={idx} className="rounded-2xl bg-gray-50 p-3 border border-gray-100">
+                        <div className="flex items-start justify-between gap-4">
+                          <div>
+                            <p className="font-medium text-gray-900">{offer.title}</p>
+                            <p className="text-xs text-gray-500 mt-1">{offer.discount || 'Special'}</p>
+                            <p className="mt-2">{offer.description}</p>
+                            {offer.code && <p className="mt-2 text-xs text-gray-500">Code: {offer.code}</p>}
+                          </div>
+                          <div className="flex flex-col items-end gap-2">
+                            <button
+                              onClick={() => handleStartEditOffer(idx)}
+                              className="text-orange-600 hover:text-orange-700 text-xs font-semibold"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              onClick={() => handleRemoveOffer(idx)}
+                              className="text-red-500 hover:text-red-600 text-xs font-semibold"
+                            >
+                              Remove
+                            </button>
+                          </div>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <div className="rounded-3xl bg-gray-50 p-4 text-sm text-gray-600">
+                    <p className="font-semibold text-gray-900">No active offers yet</p>
+                    <p className="mt-2">Create a new offer and save it to display on your public shop page.</p>
+                    <div className="mt-4 grid gap-3">
+                      {defaultOfferHints.map((hint, idx) => (
+                        <div key={idx} className="rounded-2xl border border-dashed border-gray-200 bg-white p-3">
+                          <p className="font-medium text-gray-900">{hint.title}</p>
+                          <p className="text-xs text-gray-500 mt-1">{hint.description}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                <button
+                  onClick={handleSaveOffers}
+                  disabled={savingOffers}
+                  className="mt-4 w-full rounded-2xl bg-orange-500 px-4 py-3 text-sm font-semibold text-white hover:bg-orange-600 disabled:opacity-60"
+                >
+                  {savingOffers ? 'Saving...' : 'Save Offers'}
+                </button>
               </div>
+              {showOffersModal && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4 py-6">
+                  <div className="w-full max-w-2xl rounded-3xl bg-white p-6 shadow-2xl">
+                    <div className="flex items-center justify-between gap-4 mb-6">
+                      <div>
+                        <h3 className="text-xl font-semibold text-gray-900">{editingOfferIndex !== null ? 'Edit Offer' : 'Add Offer'}</h3>
+                        <p className="text-sm text-gray-500">Update the offer text, discount, and coupon code.</p>
+                      </div>
+                      <button onClick={() => setShowOffersModal(false)} className="text-gray-500 hover:text-gray-900">Close</button>
+                    </div>
+                    <div className="grid gap-4">
+                      <label className="space-y-2 text-sm">
+                        <span className="font-semibold text-gray-700">Title</span>
+                        <input
+                          value={offerForm.title}
+                          onChange={(e) => handleOfferChange('title', e.target.value)}
+                          className="w-full rounded-2xl border border-gray-200 px-4 py-3 focus:border-orange-500 focus:outline-none"
+                          placeholder="Welcome Offer"
+                        />
+                      </label>
+                      <label className="space-y-2 text-sm">
+                        <span className="font-semibold text-gray-700">Description</span>
+                        <textarea
+                          value={offerForm.description}
+                          onChange={(e) => handleOfferChange('description', e.target.value)}
+                          className="w-full rounded-2xl border border-gray-200 px-4 py-3 focus:border-orange-500 focus:outline-none"
+                          placeholder="Get 30% off on your first subscription"
+                          rows={3}
+                        />
+                      </label>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <label className="space-y-2 text-sm">
+                          <span className="font-semibold text-gray-700">Discount</span>
+                          <input
+                            value={offerForm.discount}
+                            onChange={(e) => handleOfferChange('discount', e.target.value)}
+                            className="w-full rounded-2xl border border-gray-200 px-4 py-3 focus:border-orange-500 focus:outline-none"
+                            placeholder="30%"
+                          />
+                        </label>
+                        <label className="space-y-2 text-sm">
+                          <span className="font-semibold text-gray-700">Code</span>
+                          <input
+                            value={offerForm.code}
+                            onChange={(e) => handleOfferChange('code', e.target.value)}
+                            className="w-full rounded-2xl border border-gray-200 px-4 py-3 focus:border-orange-500 focus:outline-none"
+                            placeholder="WELCOME30"
+                          />
+                        </label>
+                      </div>
+                      <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">
+                        <button
+                          onClick={() => setShowOffersModal(false)}
+                          className="rounded-2xl border border-gray-200 px-4 py-3 text-sm font-semibold text-gray-700 hover:bg-gray-50"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          onClick={handleSaveOffer}
+                          className="rounded-2xl bg-orange-500 px-4 py-3 text-sm font-semibold text-white hover:bg-orange-600"
+                        >
+                          {editingOfferIndex !== null ? 'Update Offer' : 'Add Offer'}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="rounded-3xl bg-white p-6 shadow-sm border border-gray-100">

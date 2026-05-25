@@ -151,10 +151,12 @@ const ShopSettings = () => {
 
   const handleLogoUpload = async (file) => {
     if (!file) return;
+    console.log('handleLogoUpload file:', file);
     setLogoUploading(true);
     try {
       const data = new FormData();
       data.append('file', file);
+      console.log('handleLogoUpload formData file:', data.get('file'));
       const response = await shopAPI.uploadLogo(data);
       setFormData((prev) => ({ ...prev, logo: response.data.logo }));
       toast.success('Logo uploaded');
@@ -168,10 +170,12 @@ const ShopSettings = () => {
 
   const handleCoverUpload = async (file) => {
     if (!file) return;
+    console.log('handleCoverUpload file:', file);
     setCoverUploading(true);
     try {
       const data = new FormData();
       data.append('file', file);
+      console.log('handleCoverUpload formData file:', data.get('file'));
       const response = await shopAPI.uploadCover(data);
       setFormData((prev) => ({ ...prev, coverImage: response.data.coverImage }));
       toast.success('Cover image uploaded');

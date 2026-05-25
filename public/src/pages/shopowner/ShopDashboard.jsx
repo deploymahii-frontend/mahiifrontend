@@ -25,7 +25,8 @@ const COLORS = ['#FF6B35', '#4CAF50', '#2196F3', '#FFC107', '#9C27B0'];
 const ShopDashboard = () => {
   const { user, logout } = useAuth();
   const [activeTab, setActiveTab] = useState('dashboard');
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(window.innerWidth > 768);
+  const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
   const [shop, setShop] = useState(null);
   const [loading, setLoading] = useState(true);
   const [attendanceAnalytics, setAttendanceAnalytics] = useState(null);
@@ -46,6 +47,19 @@ const ShopDashboard = () => {
       fetchAllData();
     }
   }, [user]);
+
+  // Handle window resize for responsive sidebar
+  useEffect(() => {
+    const handleResize = () => {
+      const isSmallScreen = window.innerWidth < 768;
+      setIsMobile(isSmallScreen);
+      if (isSmallScreen) {
+        setSidebarOpen(false);
+      }
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
 
   const fetchAllData = async () => {
     setLoading(true);
@@ -187,8 +201,22 @@ const ShopDashboard = () => {
 
   return (
     <div className="min-h-screen bg-gray-50 flex">
+      {/* Mobile Overlay */}
+      {isMobile && sidebarOpen && (
+        <div
+          className="fixed inset-0 bg-black/30 z-40"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+
       {/* ========== SIDEBAR (Firebase Style) ========== */}
-      <aside className={`fixed left-0 top-0 h-full bg-white shadow-xl z-50 transition-all duration-300 ${sidebarOpen ? 'w-64' : 'w-20'}`}>
+      <aside
+        className={`${
+          isMobile ? 'fixed' : 'sticky'
+        } left-0 top-0 h-screen bg-white shadow-xl z-50 transition-all duration-300 ${
+          sidebarOpen ? (isMobile ? 'w-64' : 'w-64') : isMobile ? '-translate-x-full' : 'w-20'
+        }`}
+      >
         <div className="p-5 border-b flex items-center justify-between">
           {sidebarOpen ? (
             <div className="flex items-center gap-2">
@@ -246,7 +274,9 @@ const ShopDashboard = () => {
       </aside>
 
       {/* ========== MAIN CONTENT ========== */}
-      <main className={`flex-1 transition-all duration-300 ${sidebarOpen ? 'ml-64' : 'ml-20'}`}>
+      <main className={`flex-1 transition-all duration-300 ${
+        isMobile ? 'w-full' : sidebarOpen ? 'ml-64' : 'ml-20'
+      }`}>
 
         {/* Top Header */}
         <div className="bg-white border-b sticky top-0 z-30">

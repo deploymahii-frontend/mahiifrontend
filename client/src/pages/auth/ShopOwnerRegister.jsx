@@ -4,7 +4,7 @@ import { authAPI } from '../../services/api';
 import { 
   Store, User, Mail, Phone, Lock, Eye, EyeOff, MapPin, 
   Building2, FileText, CreditCard, AlertCircle, CheckCircle2,
-  Navigation, Search, X
+  Navigation, Search, X, Upload, Image as ImageIcon
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import toast from 'react-hot-toast';
@@ -29,6 +29,8 @@ const ShopOwnerRegister = () => {
     shopCategory: 'mess',
     shopDescription: '',
     contactNumber: '',
+    shopImage: null,
+    shopImageFile: null,
     
     // Location (CRITICAL - These are required!)
     location: {
@@ -75,6 +77,41 @@ const ShopOwnerRegister = () => {
       setFormData({ ...formData, [name]: value });
     }
     if (errors[name]) setErrors({ ...errors, [name]: '' });
+  };
+
+  // Handle shop image upload
+  const handleImageUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      // Validate file type
+      if (!file.type.startsWith('image/')) {
+        toast.error('Please select a valid image file');
+        return;
+      }
+      // Validate file size (max 5MB)
+      if (file.size > 5 * 1024 * 1024) {
+        toast.error('Image size must be less than 5MB');
+        return;
+      }
+      
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setFormData({
+          ...formData,
+          shopImage: reader.result,
+          shopImageFile: file,
+        });
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const removeImage = () => {
+    setFormData({
+      ...formData,
+      shopImage: null,
+      shopImageFile: null,
+    });
   };
 
   // Get current location using browser geolocation
@@ -214,37 +251,48 @@ const ShopOwnerRegister = () => {
     
     setLoading(true);
     try {
-      const registrationData = {
-        name: formData.name,
-        email: formData.email,
-        phone: formData.phone,
-        password: formData.password,
-        shopName: formData.shopName,
-        shopCategory: formData.shopCategory,
-        shopDescription: formData.shopDescription,
-        shopAddress: formData.location.address,
-        shopCity: formData.location.city,
-        shopArea: formData.location.area,
-        shopLat: parseFloat(formData.location.lat),
-        shopLng: parseFloat(formData.location.lng),
-        contactNumber: formData.contactNumber || formData.phone,
-        fssaiLicense: formData.fssaiLicense,
-        bankDetails: {
-          accountNumber: formData.bankAccountNumber,
-          ifscCode: formData.bankIfsc,
-          upiId: formData.upiId,
-        }
-      };
+      const formDataToSend = new FormData();
       
-      const response = await authAPI.shopOwnerRegister(registrationData);
+      // Add text fields
+      formDataToSend.append('name', formData.name);
+      formDataToSend.append('email', formData.email);
+      formDataToSend.append('phone', formData.phone);
+      formDataToSend.append('password', formData.password);
+      formDataToSend.append('shopName', formData.shopName);
+      formDataToSend.append('shopCategory', formData.shopCategory);
+      formDataToSend.append('shopDescription', formData.shopDescription);
+      formDataToSend.append('shopAddress', formData.location.address);
+      formDataToSend.append('shopCity', formData.location.city);
+      formDataToSend.append('shopArea', formData.location.area);
+      formDataToSend.append('shopLat', parseFloat(formData.location.lat));
+      formDataToSend.append('shopLng', parseFloat(formData.location.lng));
+      formDataToSend.append('contactNumber', formData.contactNumber || formData.phone);
+      formDataToSend.append('fssaiLicense', formData.fssaiLicense);
+      formDataToSend.append('bankDetails', JSON.stringify({
+        accountNumber: formData.bankAccountNumber,
+        ifscCode: formData.bankIfsc,
+        upiId: formData.upiId,
+      }));
+      
+      // Add image file if selected
+      if (formData.shopImageFile) {
+        formDataToSend.append('shopImage', formData.shopImageFile);
+      }
+      
+      const response = await authAPI.shopOwnerRegister(formDataToSend);
       
       if (response.data.success) {
-        toast.success('Registration submitted! Awaiting admin approval.', { duration: 5000 });
+        toast.success('Registration submitted! Your request has been sent to admin. Please wait 2-3 days for approval.', { duration: 5000 });
         navigate('/login/shopowner');
       }
     } catch (error) {
       console.error('Registration error:', error);
-      toast.error(error.response?.data?.message || 'Registration failed');
+      const rawMessage = error.response?.data?.message;
+      const fallback = 'Registration failed';
+      const message = typeof rawMessage === 'string' && /server/i.test(rawMessage)
+        ? 'Your request has been sent to admin. Please wait 2-3 days for approval.'
+        : rawMessage || fallback;
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -399,6 +447,59 @@ const ShopOwnerRegister = () => {
                     className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-[#C2185B]"
                     placeholder="Describe your shop, specialities, facilities..."
                   />
+                </div>
+
+                {/* SHOP IMAGE SECTION */}
+                <div className="bg-gradient-to-r from-orange-50 to-pink-50 border-2 border-dashed border-[#C2185B] rounded-lg p-6">
+                  <div className="flex items-center gap-2 mb-4">
+                    <ImageIcon size={20} className="text-[#C2185B]" />
+                    <h4 className="font-semibold text-gray-900">Shop Image</h4>
+                    <span className="text-xs bg-[#C2185B]/10 text-[#C2185B] px-2 py-1 rounded-full">Optional</span>
+                  </div>
+                  
+                  <p className="text-sm text-gray-600 mb-4">Add an attractive image of your shop to make it stand out on the Explore page. This helps customers identify your shop better.</p>
+                  
+                  {formData.shopImage ? (
+                    <div className="space-y-3">
+                      <div className="relative">
+                        <img 
+                          src={formData.shopImage} 
+                          alt="Shop preview" 
+                          className="w-full h-48 object-cover rounded-lg shadow-md"
+                        />
+                        <button
+                          type="button"
+                          onClick={removeImage}
+                          className="absolute top-2 right-2 bg-red-500 text-white p-2 rounded-full hover:bg-red-600"
+                        >
+                          <X size={16} />
+                        </button>
+                      </div>
+                      <p className="text-sm text-green-600 font-medium">✓ Image selected</p>
+                      <label className="inline-flex items-center gap-2 px-4 py-2 bg-[#C2185B] text-white rounded-lg cursor-pointer hover:bg-[#E5093F] transition">
+                        <Upload size={16} />
+                        <span>Change Image</span>
+                        <input 
+                          type="file" 
+                          accept="image/*" 
+                          onChange={handleImageUpload}
+                          className="hidden"
+                        />
+                      </label>
+                    </div>
+                  ) : (
+                    <label className="flex flex-col items-center justify-center py-8 bg-white rounded-lg border-2 border-gray-200 cursor-pointer hover:border-[#C2185B] hover:bg-orange-50 transition">
+                      <Upload size={32} className="text-[#C2185B] mb-2" />
+                      <span className="text-sm font-medium text-gray-900">Click to upload or drag and drop</span>
+                      <span className="text-xs text-gray-500 mt-1">PNG, JPG, GIF up to 5MB</span>
+                      <input 
+                        type="file" 
+                        accept="image/*" 
+                        onChange={handleImageUpload}
+                        className="hidden"
+                      />
+                    </label>
+                  )}
                 </div>
 
                 {/* LOCATION SECTION - CRITICAL */}

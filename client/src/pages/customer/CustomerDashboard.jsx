@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link, Navigate } from 'react-router-dom';
+import { Link, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { orderAPI, subscriptionAPI, paymentAPI } from '../../services/api';
 import { 
@@ -31,9 +31,11 @@ import MealAttendanceCard from '../../components/customer/MealAttendanceCard';
 
 const CustomerDashboard = () => {
   const { user, logout } = useAuth();
-  const [activeTab, setActiveTab] = useState('overview');
+  const location = useLocation();
+  const [activeTab, setActiveTab] = useState(location.state?.tab || 'overview');
   const [orders, setOrders] = useState([]);
   const [subscriptions, setSubscriptions] = useState([]);
+  const [pendingSubscriptions, setPendingSubscriptions] = useState([]);
   const [payments, setPayments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState({
@@ -62,6 +64,15 @@ const CustomerDashboard = () => {
       } catch (error) {
         console.error('Error fetching subscriptions:', error);
         setSubscriptions([]);
+      }
+
+      // Fetch pending subscriptions
+      try {
+        const pendingRes = await subscriptionAPI.getMyPendingSubscriptions();
+        setPendingSubscriptions(pendingRes.data.subscriptions || []);
+      } catch (error) {
+        console.error('Error fetching pending subscriptions:', error);
+        setPendingSubscriptions([]);
       }
 
       // Fetch payments
@@ -98,6 +109,12 @@ const CustomerDashboard = () => {
       fetchDashboardData();
     }
   }, [user?.id, user?.role]);
+
+  useEffect(() => {
+    if (location.state?.tab) {
+      setActiveTab(location.state.tab);
+    }
+  }, [location.state]);
 
   // Redirect if not customer
   if (!user || user.role !== 'customer') {
@@ -319,22 +336,50 @@ const CustomerDashboard = () => {
                         {subscriptions.filter(s => s.isActive).map((sub) => (
                           <MealAttendanceCard 
                             key={sub._id} 
-                            subscription={sub} 
+                            subscriptionId={sub._id} 
                           />
                         ))}
                       </div>
                     ) : (
-                      <div className="text-center py-12">
-                        <CalendarCheck size={48} className="mx-auto text-gray-400 mb-4" />
-                        <h4 className="text-lg font-medium text-gray-900 dark:text-white mb-2">No Active Subscriptions</h4>
-                        <p className="text-gray-600 dark:text-gray-400 mb-4">You need an active subscription to mark attendance</p>
-                        <Link 
-                          to="/explore" 
-                          className="inline-flex items-center gap-2 px-6 py-3 bg-orange-500 text-white rounded-xl hover:bg-orange-600 transition"
-                        >
-                          <Utensils size={18} />
-                          Browse Messes
-                        </Link>
+                      <div>
+                        {/* Show pending subscriptions message */}
+                        {pendingSubscriptions.length > 0 && (
+                          <motion.div 
+                            initial={{ opacity: 0, y: 10 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            className="bg-yellow-50 dark:bg-yellow-900/20 border-2 border-yellow-200 dark:border-yellow-700 rounded-2xl p-6 mb-6 text-center"
+                          >
+                            <Clock size={48} className="mx-auto text-yellow-600 mb-4" />
+                            <h4 className="text-lg font-semibold text-yellow-800 dark:text-yellow-200 mb-2">Subscriptions Pending Approval</h4>
+                            <p className="text-sm text-yellow-700 dark:text-yellow-300 mb-4">
+                              You have {pendingSubscriptions.length} subscription request(s) waiting for owner approval.
+                            </p>
+                            <div className="space-y-2 text-sm">
+                              {pendingSubscriptions.map((sub) => (
+                                <p key={sub._id} className="text-yellow-700 dark:text-yellow-300">
+                                  📋 <strong>{sub.planName}</strong> at {sub.shopId?.name}
+                                </p>
+                              ))}
+                            </div>
+                            <p className="text-xs text-yellow-600 dark:text-yellow-400 mt-4">
+                              Once approved by the shop owner, you'll be able to mark attendance.
+                            </p>
+                          </motion.div>
+                        )}
+
+                        {/* No subscriptions at all */}
+                        <div className="text-center py-12">
+                          <CalendarCheck size={48} className="mx-auto text-gray-400 mb-4" />
+                          <h4 className="text-lg font-medium text-gray-900 dark:text-white mb-2">No Active Subscriptions</h4>
+                          <p className="text-gray-600 dark:text-gray-400 mb-4">You need an active subscription to mark attendance</p>
+                          <Link 
+                            to="/explore" 
+                            className="inline-flex items-center gap-2 px-6 py-3 bg-orange-500 text-white rounded-xl hover:bg-orange-600 transition"
+                          >
+                            <Utensils size={18} />
+                            Browse Messes
+                          </Link>
+                        </div>
                       </div>
                     )}
                   </div>
@@ -375,41 +420,123 @@ const CustomerDashboard = () => {
 
                 {/* Subscriptions Tab */}
                 {activeTab === 'subscriptions' && (
-                  <div className="space-y-4">
-                    {subscriptions.map((sub) => (
-                      <div key={sub._id} className="border border-gray-200 dark:border-gray-700 rounded-xl p-4">
-                        <div className="flex justify-between items-start mb-3">
-                          <div>
-                            <p className="font-semibold">{sub.planName}</p>
-                            <p className="text-sm text-gray-500">{sub.shopId?.name}</p>
-                          </div>
-                          <span className={`px-3 py-1 rounded-full text-xs font-medium ${sub.isActive ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'}`}>
-                            {sub.isActive ? 'Active' : 'Expired'}
-                          </span>
+                  <div className="space-y-6">
+                    {/* Pending Subscriptions */}
+                    {pendingSubscriptions.length > 0 && (
+                      <div>
+                        <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
+                          <Clock size={20} className="text-yellow-600" />
+                          Pending Approval ({pendingSubscriptions.length})
+                        </h3>
+                        <div className="space-y-4">
+                          {pendingSubscriptions.map((sub) => (
+                            <motion.div 
+                              key={sub._id} 
+                              initial={{ opacity: 0, y: 10 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              className="border-2 border-yellow-200 bg-yellow-50 dark:bg-yellow-900/20 dark:border-yellow-700 rounded-xl p-4"
+                            >
+                              <div className="flex justify-between items-start mb-3">
+                                <div>
+                                  <p className="font-semibold text-gray-900 dark:text-white">{sub.planName}</p>
+                                  <p className="text-sm text-gray-600 dark:text-gray-400">{sub.shopId?.name}</p>
+                                </div>
+                                <span className="flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium bg-yellow-100 dark:bg-yellow-900/50 text-yellow-700 dark:text-yellow-300">
+                                  <Clock size={12} /> Awaiting Approval
+                                </span>
+                              </div>
+                              <div className="grid grid-cols-2 gap-4 text-sm mb-4">
+                                <div>
+                                  <p className="text-gray-600 dark:text-gray-400">Plan Details</p>
+                                  <p className="font-medium text-gray-900 dark:text-white">{sub.mealsPerDay} meals/day</p>
+                                </div>
+                                <div>
+                                  <p className="text-gray-600 dark:text-gray-400">Price</p>
+                                  <p className="font-medium text-gray-900 dark:text-white">₹{sub.price}</p>
+                                </div>
+                              </div>
+                              <p className="text-xs text-gray-600 dark:text-gray-400">
+                                📨 Requested on {new Date(sub.createdAt).toLocaleDateString()}
+                              </p>
+                              <p className="text-xs text-yellow-700 dark:text-yellow-300 mt-2">
+                                ⏳ The shop owner will review and approve your subscription shortly. You'll receive a notification once it's approved.
+                              </p>
+                            </motion.div>
+                          ))}
                         </div>
-                        <div className="grid grid-cols-2 gap-4 text-sm mb-3">
-                          <div>
-                            <p className="text-gray-500">Start Date</p>
-                            <p className="font-medium">{new Date(sub.startDate).toLocaleDateString()}</p>
-                          </div>
-                          <div>
-                            <p className="text-gray-500">End Date</p>
-                            <p className="font-medium">{new Date(sub.endDate).toLocaleDateString()}</p>
-                          </div>
-                          <div>
-                            <p className="text-gray-500">Meals Remaining</p>
-                            <p className="font-medium">{sub.mealsRemaining} / {sub.totalMeals}</p>
-                          </div>
-                          <div>
-                            <p className="text-gray-500">Price</p>
-                            <p className="font-medium">₹{sub.price}</p>
-                          </div>
-                        </div>
-                        <Link to={`/subscriptions/${sub._id}`} className="text-orange-500 text-sm hover:underline">
-                          View Attendance →
-                        </Link>
                       </div>
-                    ))}
+                    )}
+
+                    {/* Active Subscriptions */}
+                    <div>
+                      <h3 className="text-lg font-semibold mb-4">Active Subscriptions</h3>
+                      <div className="space-y-4">
+                        {subscriptions.filter(s => s.isActive).map((sub) => (
+                          <motion.div 
+                            key={sub._id}
+                            initial={{ opacity: 0, y: 10 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            className="border border-green-200 dark:border-green-700 bg-green-50 dark:bg-green-900/20 rounded-xl p-4"
+                          >
+                            <div className="flex justify-between items-start mb-3">
+                              <div>
+                                <p className="font-semibold text-gray-900 dark:text-white">{sub.planName}</p>
+                                <p className="text-sm text-gray-600 dark:text-gray-400">{sub.shopId?.name}</p>
+                              </div>
+                              <span className="px-3 py-1 rounded-full text-xs font-medium bg-green-100 dark:bg-green-900/50 text-green-700 dark:text-green-300">
+                                ✓ Active
+                              </span>
+                            </div>
+                            <div className="grid grid-cols-2 gap-4 text-sm mb-3">
+                              <div>
+                                <p className="text-gray-600 dark:text-gray-400">Start Date</p>
+                                <p className="font-medium text-gray-900 dark:text-white">{new Date(sub.startDate).toLocaleDateString()}</p>
+                              </div>
+                              <div>
+                                <p className="text-gray-600 dark:text-gray-400">End Date</p>
+                                <p className="font-medium text-gray-900 dark:text-white">{new Date(sub.endDate).toLocaleDateString()}</p>
+                              </div>
+                              <div>
+                                <p className="text-gray-600 dark:text-gray-400">Meals Remaining</p>
+                                <p className="font-medium text-gray-900 dark:text-white text-lg">{sub.mealsRemaining} / {sub.totalMeals}</p>
+                              </div>
+                              <div>
+                                <p className="text-gray-600 dark:text-gray-400">Price</p>
+                                <p className="font-medium text-gray-900 dark:text-white">₹{sub.price}</p>
+                              </div>
+                            </div>
+                            <Link to={`/subscriptions/${sub._id}`} className="text-orange-500 text-sm hover:underline font-medium">
+                              View Attendance →
+                            </Link>
+                          </motion.div>
+                        ))}
+                        {subscriptions.filter(s => s.isActive).length === 0 && (
+                          <p className="text-gray-500 text-center py-8">No active subscriptions</p>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Expired/Cancelled Subscriptions */}
+                    {subscriptions.filter(s => !s.isActive).length > 0 && (
+                      <div>
+                        <h3 className="text-lg font-semibold mb-4">Past Subscriptions</h3>
+                        <div className="space-y-4">
+                          {subscriptions.filter(s => !s.isActive).map((sub) => (
+                            <div key={sub._id} className="border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 rounded-xl p-4 opacity-75">
+                              <div className="flex justify-between items-start">
+                                <div>
+                                  <p className="font-semibold text-gray-600 dark:text-gray-300">{sub.planName}</p>
+                                  <p className="text-sm text-gray-500">{sub.shopId?.name}</p>
+                                </div>
+                                <span className="px-3 py-1 rounded-full text-xs font-medium bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300">
+                                  Expired
+                                </span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
 

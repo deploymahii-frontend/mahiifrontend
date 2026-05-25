@@ -5,9 +5,6 @@ const API_URL = process.env.REACT_APP_API_URL || 'http://127.0.0.1:5000/api';
 
 const api = axios.create({
   baseURL: API_URL,
-  headers: {
-    'Content-Type': 'application/json',
-  },
   timeout: 10000,
 });
 
@@ -17,6 +14,10 @@ api.interceptors.request.use(
     const token = localStorage.getItem('token');
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
+    }
+    if (config.data instanceof FormData && config.headers) {
+      delete config.headers['Content-Type'];
+      delete config.headers['content-type'];
     }
     return config;
   },
@@ -78,10 +79,10 @@ export const shopAPI = {
   getShopProducts: (shopId) => api.get(`/products/shop/${shopId}`),
   getEarnings: (shopId, params) => api.get(`/shops/${shopId}/earnings`, { params }),
   updateLocation: (data) => api.put('/shops/location', data),
-  uploadLogo: (formData) => api.post('/shops/media/logo', formData, { headers: { 'Content-Type': 'multipart/form-data' } }),
-  uploadCover: (formData) => api.post('/shops/media/cover', formData, { headers: { 'Content-Type': 'multipart/form-data' } }),
-  uploadGallery: (formData) => api.post('/shops/media/gallery', formData, { headers: { 'Content-Type': 'multipart/form-data' } }),
-  uploadVideo: (formData) => api.post('/shops/media/video', formData, { headers: { 'Content-Type': 'multipart/form-data' } }),
+  uploadLogo: (formData) => api.post('/shops/media/logo', formData),
+  uploadCover: (formData) => api.post('/shops/media/cover', formData),
+  uploadGallery: (formData) => api.post('/shops/media/gallery', formData),
+  uploadVideo: (formData) => api.post('/shops/media/video', formData),
   deleteImage: (imageId) => api.delete(`/shops/media/image/${imageId}`),
   
   // Shop Edit Approval Workflow

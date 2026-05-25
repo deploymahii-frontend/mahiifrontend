@@ -5,9 +5,6 @@ const API_URL = process.env.REACT_APP_API_URL || 'http://127.0.0.1:5000/api';
 
 const api = axios.create({
   baseURL: API_URL,
-  headers: {
-    'Content-Type': 'application/json',
-  },
   timeout: 10000,
 });
 
@@ -17,6 +14,10 @@ api.interceptors.request.use(
     const token = localStorage.getItem('token');
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
+    }
+    if (config.data instanceof FormData && config.headers) {
+      delete config.headers['Content-Type'];
+      delete config.headers['content-type'];
     }
     return config;
   },
@@ -79,12 +80,12 @@ export const shopAPI = {
   getShopProducts: (shopId) => api.get(`/products/shop/${shopId}`),
   getEarnings: (shopId, params) => api.get(`/shops/${shopId}/earnings`, { params }),
   updateLocation: (data) => api.put('/shops/location', data),
-  uploadLogo: (formData) => api.post('/shops/media/logo', formData, { headers: { 'Content-Type': 'multipart/form-data' } }),
-  uploadCover: (formData) => api.post('/shops/media/cover', formData, { headers: { 'Content-Type': 'multipart/form-data' } }),
-  uploadGallery: (formData) => api.post('/shops/media/gallery', formData, { headers: { 'Content-Type': 'multipart/form-data' } }),
-  uploadVideo: (formData) => api.post('/shops/media/video', formData, { headers: { 'Content-Type': 'multipart/form-data' } }),
+  uploadLogo: (formData) => api.post('/shops/media/logo', formData),
+  uploadCover: (formData) => api.post('/shops/media/cover', formData),
+  uploadGallery: (formData) => api.post('/shops/media/gallery', formData),
+  uploadVideo: (formData) => api.post('/shops/media/video', formData),
   deleteImage: (imageId) => api.delete(`/shops/media/image/${imageId}`),
-  uploadLocal: (shopId, formData) => api.post(`/shops/${shopId}/local-upload`, formData, { headers: { 'Content-Type': 'multipart/form-data' } }),
+  uploadLocal: (shopId, formData) => api.post(`/shops/${shopId}/local-upload`, formData),
   deleteGalleryImage: (shopId, url) => api.delete(`/shops/${shopId}/gallery`, { data: { url } }),
   
   // Shop Edit Approval Workflow
@@ -144,6 +145,11 @@ export const subscriptionAPI = {
   getAttendanceHistory: (id) => api.get(`/subscriptions/attendance/${id}`),
   cancelSubscription: (id, reason) => api.put(`/subscriptions/${id}/cancel`, { reason }),
   generateQRCode: (subscriptionId) => api.get(`/attendance/qr/${subscriptionId}`),
+  updatePlan: (planId, data) => api.put(`/subscriptions/plans/${planId}`, data),
+  getPendingSubscriptions: (shopId) => api.get(`/subscriptions/pending/${shopId}`),
+  approveSubscription: (subscriptionId) => api.post(`/subscriptions/${subscriptionId}/approve`, {}),
+  rejectSubscription: (subscriptionId, reason) => api.post(`/subscriptions/${subscriptionId}/reject`, { reason }),
+  getMyPendingSubscriptions: () => api.get('/subscriptions/my/pending'),
 };
 
 // ============ ATTENDANCE APIS ============
@@ -159,6 +165,7 @@ export const attendanceAPI = {
 
 // ============ REVIEW APIS ============
 export const reviewAPI = {
+  addReview: (data) => api.post('/reviews', data),
   getShopReviews: (shopId) => api.get(`/reviews/shop/${shopId}`),
   replyToReview: (id, data) => api.post(`/reviews/${id}/reply`, data),
   deleteReview: (id) => api.delete(`/reviews/${id}`),
