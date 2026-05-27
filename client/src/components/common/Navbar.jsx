@@ -370,14 +370,14 @@ const Navbar = () => {
             </div>
           </Link>
 
-          {/* Location Selector - Desktop */}
+          {/* Location Selector */}
           <div className="hidden lg:block relative" ref={locationRef}>
             <button
               onClick={() => setLocationDropdownOpen(!locationDropdownOpen)}
-              className="flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-gray-100/50 dark:hover:bg-gray-800/50 transition group max-w-[250px]"
+              className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl hover:bg-gray-100/50 dark:hover:bg-gray-800/50 transition group max-w-[250px]"
             >
               <FiMapPin className="text-[#C2185B] text-lg shrink-0" />
-              <span className="text-sm text-gray-700 dark:text-gray-300 truncate">
+              <span className="mx-2 flex-1 text-sm text-gray-700 dark:text-gray-300 truncate">
                 {selectedLocation?.address || 'Select Location'}
               </span>
               <FiChevronDown className={`text-gray-400 text-sm transition-transform ${locationDropdownOpen ? 'rotate-180' : ''}`} />

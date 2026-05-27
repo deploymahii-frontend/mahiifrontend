@@ -173,10 +173,9 @@ const ShopOwnerRegister = () => {
     if (!formData.phone) newErrors.phone = 'Phone number is required';
     if (!formData.shopName) newErrors.shopName = 'Shop name is required';
     if (!formData.location.address) newErrors['location.address'] = 'Shop address is required';
-    if (!formData.location.city) newErrors['location.city'] = 'City is required';
+    if (!(formData.location.city || formData.shopCity)) newErrors['location.city'] = 'City is required';
     if (!formData.location.area) newErrors['location.area'] = 'Area/Locality is required';
-    if (!formData.location.lat) newErrors['location.lat'] = 'Please select location on map';
-    if (!formData.location.lng) newErrors['location.lng'] = 'Please select location on map';
+    // Coordinates are optional when address, city, and area are provided
     
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -223,10 +222,8 @@ const ShopOwnerRegister = () => {
         shopCategory: formData.shopCategory,
         shopDescription: formData.shopDescription,
         shopAddress: formData.location.address,
-        shopCity: formData.location.city,
+        shopCity: formData.location.city || formData.shopCity,
         shopArea: formData.location.area,
-        shopLat: parseFloat(formData.location.lat),
-        shopLng: parseFloat(formData.location.lng),
         contactNumber: formData.contactNumber || formData.phone,
         fssaiLicense: formData.fssaiLicense,
         bankDetails: {
@@ -235,11 +232,15 @@ const ShopOwnerRegister = () => {
           upiId: formData.upiId,
         }
       };
-      
+      if (formData.location.lat) registrationData.shopLat = parseFloat(formData.location.lat);
+      else if (formData.shopLat) registrationData.shopLat = parseFloat(formData.shopLat);
+      if (formData.location.lng) registrationData.shopLng = parseFloat(formData.location.lng);
+      else if (formData.shopLng) registrationData.shopLng = parseFloat(formData.shopLng);
+
       const response = await authAPI.shopOwnerRegister(registrationData);
-      
+
       if (response.data.success) {
-        toast.success('Registration submitted! Awaiting admin approval.', { duration: 5000 });
+        toast.success('Your registration successfully done. Wait for approve from admin.', { duration: 5000 });
         navigate('/login/shopowner');
       }
     } catch (error) {

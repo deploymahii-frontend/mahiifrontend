@@ -49,7 +49,7 @@ const ContactUs = () => {
     {
       icon: MapPin,
       title: "Visit Us",
-      details: ["Pune, Maharashtra", "India - 411001"],
+      details: ["Near KIT's college, Kolhapur , Maharashtra", "India - 416234"],
     },
     {
       icon: Phone,

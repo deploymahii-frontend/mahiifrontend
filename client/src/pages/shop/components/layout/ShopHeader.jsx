@@ -35,27 +35,27 @@ const ShopHeader = ({ shop, notifications, unreadCount }) => {
   return (
     <header className="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 sticky top-0 z-40">
       <div className="px-4 lg:px-8 py-4 flex items-center justify-between">
-        {/* Left Section */}
-        <div className="flex items-center gap-4">
-          <div>
-            <h1 className="text-lg lg:text-xl font-bold text-gray-800 dark:text-white">
-              {getGreeting()}, {user?.name?.split(' ')[0]}!
-            </h1>
-            <p className="text-xs text-gray-500">{shop?.name}</p>
+          {/* Left Section */}
+          <div className="flex items-center gap-4">
+            <div>
+              <h1 className="text-lg lg:text-xl font-bold text-gray-800 dark:text-white">
+                {getGreeting()}, {user?.name?.split(' ')[0]}!
+              </h1>
+              <p className="text-xs text-gray-500">{shop?.name}</p>
+            </div>
           </div>
-        </div>
 
-        {/* Right Section */}
-        <div className="flex items-center gap-3">
-          {/* Search */}
-          <div className="hidden md:flex relative">
-            <Search size={18} className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
-            <input
-              type="text"
-              placeholder="Search orders, students..."
-              className="pl-10 pr-4 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-sm w-64 focus:outline-none focus:border-[#FF6B35]"
-            />
-          </div>
+          {/* Right Section */}
+          <div className="flex items-center gap-3">
+            {/* Search */}
+            <div className="hidden md:flex relative">
+              <Search size={18} className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
+              <input
+                type="text"
+                placeholder="Search orders, students..."
+                className="pl-10 pr-4 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-sm w-64 focus:outline-none focus:border-[#FF6B35]"
+              />
+            </div>
 
           {/* Theme Toggle */}
           <button

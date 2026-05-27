@@ -210,10 +210,9 @@ const ShopOwnerRegister = () => {
     if (!formData.phone) newErrors.phone = 'Phone number is required';
     if (!formData.shopName) newErrors.shopName = 'Shop name is required';
     if (!formData.location.address) newErrors['location.address'] = 'Shop address is required';
-    if (!formData.location.city) newErrors['location.city'] = 'City is required';
+    if (!(formData.location.city || formData.shopCity)) newErrors['location.city'] = 'City is required';
     if (!formData.location.area) newErrors['location.area'] = 'Area/Locality is required';
-    if (!formData.location.lat) newErrors['location.lat'] = 'Please select location on map';
-    if (!formData.location.lng) newErrors['location.lng'] = 'Please select location on map';
+    // Coordinates are optional when address, city, and area are provided.
     
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -251,38 +250,32 @@ const ShopOwnerRegister = () => {
     
     setLoading(true);
     try {
-      const formDataToSend = new FormData();
+      const requestBody = {
+        name: formData.name,
+        email: formData.email,
+        phone: formData.phone,
+        password: formData.password,
+        shopName: formData.shopName,
+        shopCategory: formData.shopCategory,
+        shopDescription: formData.shopDescription,
+        shopAddress: formData.location.address,
+        shopCity: formData.location.city || formData.shopCity,
+        shopArea: formData.location.area,
+        shopLat: formData.location.lat ? parseFloat(formData.location.lat) : formData.shopLat ? parseFloat(formData.shopLat) : undefined,
+        shopLng: formData.location.lng ? parseFloat(formData.location.lng) : formData.shopLng ? parseFloat(formData.shopLng) : undefined,
+        contactNumber: formData.contactNumber || formData.phone,
+        fssaiLicense: formData.fssaiLicense,
+        bankDetails: {
+          accountNumber: formData.bankAccountNumber,
+          ifscCode: formData.bankIfsc,
+          upiId: formData.upiId,
+        },
+      };
       
-      // Add text fields
-      formDataToSend.append('name', formData.name);
-      formDataToSend.append('email', formData.email);
-      formDataToSend.append('phone', formData.phone);
-      formDataToSend.append('password', formData.password);
-      formDataToSend.append('shopName', formData.shopName);
-      formDataToSend.append('shopCategory', formData.shopCategory);
-      formDataToSend.append('shopDescription', formData.shopDescription);
-      formDataToSend.append('shopAddress', formData.location.address);
-      formDataToSend.append('shopCity', formData.location.city);
-      formDataToSend.append('shopArea', formData.location.area);
-      formDataToSend.append('shopLat', parseFloat(formData.location.lat));
-      formDataToSend.append('shopLng', parseFloat(formData.location.lng));
-      formDataToSend.append('contactNumber', formData.contactNumber || formData.phone);
-      formDataToSend.append('fssaiLicense', formData.fssaiLicense);
-      formDataToSend.append('bankDetails', JSON.stringify({
-        accountNumber: formData.bankAccountNumber,
-        ifscCode: formData.bankIfsc,
-        upiId: formData.upiId,
-      }));
-      
-      // Add image file if selected
-      if (formData.shopImageFile) {
-        formDataToSend.append('shopImage', formData.shopImageFile);
-      }
-      
-      const response = await authAPI.shopOwnerRegister(formDataToSend);
+      const response = await authAPI.shopOwnerRegister(requestBody);
       
       if (response.data.success) {
-        toast.success('Registration submitted! Your request has been sent to admin. Please wait 2-3 days for approval.', { duration: 5000 });
+        toast.success('Your registration successfully done. Wait for approve from admin.', { duration: 5000 });
         navigate('/login/shopowner');
       }
     } catch (error) {
